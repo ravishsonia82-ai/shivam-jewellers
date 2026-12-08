@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ivory text-charcoal font-sans antialiased;
+  }
+
+  ::selection {
+    background: #c6a15b;
+    color: #faf7f0;
+  }
+
+  /* Elegant thin scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f3ede1;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #c9b183;
+    border-radius: 8px;
+    border: 2px solid #f3ede1;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b3924f;
+  }
+}
+
+@layer components {
+  /* Small uppercase gold kicker used above section headings */
+  .kicker {
+    @apply inline-flex items-center gap-3 text-[11px] md:text-xs font-medium uppercase tracking-widest2 text-gold-dark;
+  }
+  .kicker::before,
+  .kicker-center::after {
+    content: '';
+    @apply h-px w-8 bg-gold/70;
+  }
+  .kicker-center::after {
+    @apply w-8;
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2.5 px-7 py-3.5 text-[13px] font-medium uppercase tracking-[0.18em] transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2;
+  }
+  .btn-gold {
+    @apply btn bg-gold text-maroon-900 hover:bg-gold-light hover:shadow-card active:translate-y-px;
+  }
+  .btn-outline-light {
+    @apply btn border border-ivory/40 text-ivory hover:border-gold hover:text-gold;
+  }
+  .btn-maroon {
+    @apply btn bg-maroon-600 text-ivory hover:bg-maroon-700 hover:shadow-card active:translate-y-px;
+  }
+  .btn-outline-maroon {
+    @apply btn border border-maroon-600/50 text-maroon-600 hover:border-maroon-600 hover:bg-maroon-600 hover:text-ivory;
+  }
+  .btn-whatsapp {
+    @apply btn bg-whatsapp text-white hover:bg-whatsappDark hover:shadow-card active:translate-y-px;
+  }
+
+  /* Fine gold hairline used as section divider ornament */
+  .gold-rule {
+    @apply relative mx-auto h-px w-16 bg-gold/70;
+  }
+  .gold-rule::after {
+    content: '';
+    @apply absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-gold;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  /* pause autoplay helpers */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
