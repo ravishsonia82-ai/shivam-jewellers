@@ -302,6 +302,12 @@ jobs:
         env:
           ADMIN_EMAIL_SECRET: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD_SECRET: ${{ secrets.ADMIN_PASSWORD }}
+          DB_HOST_SECRET: ${{ secrets.DB_HOST }}
+          DB_PORT_SECRET: ${{ secrets.DB_PORT }}
+          DB_DATABASE_SECRET: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME_SECRET: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD_SECRET: ${{ secrets.DB_PASSWORD }}
+          DEPLOY_DOMAIN_SECRET: ${{ secrets.DEPLOY_DOMAIN || 'yearly-blanchedalmond-shrew-08.hostingersite.com' }}
         with:
           host: ${{ secrets.HOSTINGER_HOST }}
           username: ${{ secrets.HOSTINGER_USERNAME }}
@@ -309,7 +315,7 @@ jobs:
           port: ${{ steps.deploy_target.outputs.port }}
           timeout: 300s
           command_timeout: 20m
-          envs: ADMIN_EMAIL_SECRET,ADMIN_PASSWORD_SECRET
+          envs: ADMIN_EMAIL_SECRET,ADMIN_PASSWORD_SECRET,DB_HOST_SECRET,DB_PORT_SECRET,DB_DATABASE_SECRET,DB_USERNAME_SECRET,DB_PASSWORD_SECRET,DEPLOY_DOMAIN_SECRET
           script: |
             set -e
             PUBLIC_HTML="${{ steps.deploy_target.outputs.path }}"
@@ -322,7 +328,9 @@ jobs:
             echo "Deploy target path: $PUBLIC_HTML"
 
             DERIVED_DOMAIN=$(printf '%s' "$PUBLIC_HTML" | sed -n 's#.*/domains/\([^/]*\)/public_html.*#\1#p')
-            if [ -n "$DERIVED_DOMAIN" ]; then
+            if [ -n "${DEPLOY_DOMAIN_SECRET:-}" ]; then
+              SITE_URL="https://$DEPLOY_DOMAIN_SECRET"
+            elif [ -n "$DERIVED_DOMAIN" ]; then
               SITE_URL="https://$DERIVED_DOMAIN"
             else
               case "$DEPLOY_HOST" in
@@ -405,6 +413,27 @@ jobs:
               fi
             fi
 
+            # Database settings can be supplied as GitHub secrets. Empty
+            # secrets keep whatever is already configured in the server .env.
+            set_secret_env() {
+              key="$1"; value="${2:-}"
+              if [ -n "$value" ]; then
+                set_env "$key" "$value"
+              fi
+            }
+
+            set_secret_env DB_HOST "${DB_HOST_SECRET:-}"
+            set_secret_env DB_PORT "${DB_PORT_SECRET:-}"
+            set_secret_env DB_DATABASE "${DB_DATABASE_SECRET:-}"
+            set_secret_env DB_USERNAME "${DB_USERNAME_SECRET:-}"
+            set_secret_env DB_PASSWORD "${DB_PASSWORD_SECRET:-}"
+
+            # Self-heal a common typo that makes MySQL DNS resolution fail.
+            if grep -qE '^DB_HOST=locaalhost' .env; then
+              set_env DB_HOST localhost
+              echo "Fixed DB_HOST typo: locaalhost -> localhost"
+            fi
+
             # The default `php` on some hosting accounts is still 8.0, so probe
             # for the newest compatible CLI binary before giving up.
             PHP_BIN=""
@@ -458,6 +487,14 @@ jobs:
             $PHP_BIN artisan route:clear || true
             $PHP_BIN artisan view:clear || true
             $PHP_BIN artisan cache:clear || true
+
+            echo "==> Check database connection"
+            if ! DB_CHECK=$($PHP_BIN artisan tinker --execute='DB::connection()->getPdo();' 2>&1); then
+              printf '%s\n' "$DB_CHECK"
+              echo "::error::Cannot connect to the database. Fix DB_HOST, DB_DATABASE, DB_USERNAME and DB_PASSWORD in backend/.env, or add the DB_HOST, DB_DATABASE, DB_USERNAME and DB_PASSWORD GitHub secrets."
+              exit 1
+            fi
+            echo "Database connection OK ($(grep -E '^DB_CONNECTION=' .env | tail -n 1 | cut -d= -f2-))."
 
             echo "==> Run database migrations"
             if [ "${{ inputs.reset_database }}" = "true" ]; then

@@ -10,7 +10,11 @@
 
 const TOKEN_KEY = 'shivam_admin_token'
 const USER_KEY = 'shivam_admin_user'
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+// In a production build the SPA and API share one origin, so `/api` works on
+// any domain without extra configuration. Only local dev needs the port.
+const BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://localhost:8000/api')
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token)
