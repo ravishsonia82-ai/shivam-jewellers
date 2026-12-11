@@ -2,12 +2,15 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AdminAuth;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckAdminPassword
 {
+    public function __construct(private AdminAuth $adminAuth) {}
+
     /**
      * Handle an incoming request.
      *
@@ -15,10 +18,7 @@ class CheckAdminPassword
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $provided = $request->header('X-Admin-Password');
-        $expected = (string) config('admin.password', 'admin123');
-
-        if ($provided === null || ! hash_equals($expected, (string) $provided)) {
+        if (! $this->adminAuth->isValid($request->header('X-Admin-Token'))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 

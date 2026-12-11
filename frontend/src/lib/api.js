@@ -4,24 +4,45 @@
  * The base URL defaults to the Laravel dev server. Override it for other
  * environments with the `VITE_API_URL` env var (e.g. a production domain).
  *
- * Auth is a simple password check: after a successful login the panel stores
- * the password and sends it as the `X-Admin-Password` header on each request.
+ * Auth is handled by the Laravel backend: /auth/login returns a signed token
+ * which is stored locally and sent as the `X-Admin-Token` header.
  */
 
-const PASSWORD_KEY = 'shivam_admin_password'
+const TOKEN_KEY = 'shivam_admin_token'
+const USER_KEY = 'shivam_admin_user'
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
 
-export const getPassword = () => localStorage.getItem(PASSWORD_KEY)
-export const setPassword = (password) => localStorage.setItem(PASSWORD_KEY, password)
-export const clearPassword = () => localStorage.removeItem(PASSWORD_KEY)
-export const isAuthenticated = () => Boolean(getPassword())
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token)
+export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
+
+export const getAdminUser = () => {
+  try {
+    const raw = localStorage.getItem(USER_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export const setAdminUser = (user) =>
+  localStorage.setItem(USER_KEY, JSON.stringify({ email: user.email }))
+
+export const clearAdminUser = () => localStorage.removeItem(USER_KEY)
+
+export const isAuthenticated = () => Boolean(getToken())
+
+function clearSession() {
+  clearToken()
+  clearAdminUser()
+}
 
 async function request(path, options = {}) {
   const headers = { ...(options.headers || {}) }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
-  const password = getPassword()
-  if (password) headers['X-Admin-Password'] = password
+  const token = getToken()
+  if (token) headers['X-Admin-Token'] = token
 
   const res = await fetch(`${BASE}${path}`, {
     ...options,
@@ -30,13 +51,26 @@ async function request(path, options = {}) {
   })
 
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+
+  if (!res.ok) {
+    // An expired/invalid token must not leave the panel in a logged-in state.
+    if (res.status === 401 && token) clearSession()
+    throw new Error(data.error || `Request failed (${res.status})`)
+  }
+
   return data
 }
 
 export const api = {
   getContent: () => request('/content'),
-  login: (password) => request('/auth/login', { method: 'POST', body: { password } }),
+
+  login: async (email, password) => {
+    const data = await request('/auth/login', { method: 'POST', body: { email, password } })
+    setToken(data.token)
+    setAdminUser(data.user)
+    return data
+  },
+
   updateSection: (section, data) => request(`/content/${section}`, { method: 'PUT', body: data }),
   addItem: (section, data) => request(`/content/${section}`, { method: 'POST', body: data }),
   updateItem: (section, id, data) =>

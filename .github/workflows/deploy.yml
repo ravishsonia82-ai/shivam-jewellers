@@ -52,39 +52,25 @@ jobs:
       - name: Write production frontend env
         working-directory: frontend
         env:
-          VITE_ADMIN_PASSWORD: ${{ secrets.VITE_ADMIN_PASSWORD }}
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
         run: |
           set -euo pipefail
 
-          # Vite inlines every VITE_* value at build time, so all admin-panel
-          # config must be written before `npm run build`.
+          # Vite inlines every VITE_* value at build time, so config must be
+          # written before `npm run build`.
           {
             echo "VITE_API_URL=/api"
-            echo "VITE_ADMIN_PASSWORD=${VITE_ADMIN_PASSWORD:-admin123}"
-            echo "VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}"
-            echo "VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}"
-            echo "VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}"
-            echo "VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}"
-            echo "VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}"
-            echo "VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}"
-            echo "VITE_CLOUDINARY_CLOUD_NAME=${VITE_CLOUDINARY_CLOUD_NAME}"
-            echo "VITE_CLOUDINARY_UPLOAD_PRESET=${VITE_CLOUDINARY_UPLOAD_PRESET}"
+            if [ -n "${VITE_CLOUDINARY_CLOUD_NAME}" ]; then
+              echo "VITE_CLOUDINARY_CLOUD_NAME=${VITE_CLOUDINARY_CLOUD_NAME}"
+            fi
+            if [ -n "${VITE_CLOUDINARY_UPLOAD_PRESET}" ]; then
+              echo "VITE_CLOUDINARY_UPLOAD_PRESET=${VITE_CLOUDINARY_UPLOAD_PRESET}"
+            fi
           } > .env.production
 
-          if [ -z "${VITE_ADMIN_PASSWORD}" ]; then
-            echo "::warning::VITE_ADMIN_PASSWORD is not set. The admin panel will fall back to 'admin123'; keep backend ADMIN_PASSWORD in sync."
-          fi
-          if [ -z "${VITE_CLOUDINARY_CLOUD_NAME}" ] || [ -z "${VITE_CLOUDINARY_UPLOAD_PRESET}" ]; then
-            echo "::warning::Cloudinary secrets are missing. Admin image uploads will not work on the live site."
-          fi
+          # Admin login is handled entirely by the Laravel API now, so the
+          # screen no longer needs Firebase or an admin password baked in.
 
       - name: Build frontend
         working-directory: frontend
@@ -314,6 +300,7 @@ jobs:
       - name: Run Laravel deployment commands
         uses: appleboy/ssh-action@v1.2.0
         env:
+          ADMIN_EMAIL_SECRET: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD_SECRET: ${{ secrets.ADMIN_PASSWORD }}
         with:
           host: ${{ secrets.HOSTINGER_HOST }}
@@ -322,7 +309,7 @@ jobs:
           port: ${{ steps.deploy_target.outputs.port }}
           timeout: 300s
           command_timeout: 20m
-          envs: ADMIN_PASSWORD_SECRET
+          envs: ADMIN_EMAIL_SECRET,ADMIN_PASSWORD_SECRET
           script: |
             set -e
             PUBLIC_HTML="${{ steps.deploy_target.outputs.path }}"
@@ -385,26 +372,27 @@ jobs:
             set_env APP_URL "$SITE_URL"
             set_env LOG_LEVEL warning
 
-            # The admin panel's VITE_ADMIN_PASSWORD (build time) must match this
-            # value (runtime, sent as X-Admin-Password). Set it once on the
-            # server or pass the ADMIN_PASSWORD GitHub secret.
-            if [ -n "${ADMIN_PASSWORD_SECRET:-}" ]; then
-              if grep -q '^ADMIN_PASSWORD=' .env; then
-                ADMIN_PASSWORD_SECRET="$ADMIN_PASSWORD_SECRET" awk '
-                  BEGIN { FS = OFS = "=" }
-                  /^ADMIN_PASSWORD=/ { print "ADMIN_PASSWORD=" ENVIRON["ADMIN_PASSWORD_SECRET"]; next }
-                  { print }
-                ' .env > .env.tmp && mv .env.tmp .env
-              else
-                printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD_SECRET" >> .env
+            # Admin credentials for /admin. The Laravel API verifies them and
+            # issues signed tokens, so nothing is baked into the frontend.
+            if [ -n "${ADMIN_EMAIL_SECRET:-}" ]; then
+              set_env ADMIN_EMAIL "$ADMIN_EMAIL_SECRET"
+              echo "Admin email set from the ADMIN_EMAIL secret."
+            else
+              CURRENT_ADMIN_EMAIL=$(grep -E '^ADMIN_EMAIL=' .env | tail -n 1 | cut -d= -f2- | tr -d ' \r')
+              if [ -z "$CURRENT_ADMIN_EMAIL" ]; then
+                echo "::warning::ADMIN_EMAIL is not set. Add the ADMIN_EMAIL secret or set it in backend/.env."
               fi
-              echo "Backend admin password set from the ADMIN_PASSWORD secret."
+            fi
+
+            if [ -n "${ADMIN_PASSWORD_SECRET:-}" ]; then
+              set_env ADMIN_PASSWORD "$ADMIN_PASSWORD_SECRET"
+              echo "Admin password set from the ADMIN_PASSWORD secret."
             else
               CURRENT_ADMIN_PASSWORD=$(grep -E '^ADMIN_PASSWORD=' .env | tail -n 1 | cut -d= -f2- | tr -d ' \r')
               if [ -z "$CURRENT_ADMIN_PASSWORD" ] || [ "$CURRENT_ADMIN_PASSWORD" = "admin123" ]; then
-                echo "::warning::ADMIN_PASSWORD is not configured in backend/.env (or is still 'admin123'). Add the ADMIN_PASSWORD secret or set it in backend/.env, and keep VITE_ADMIN_PASSWORD identical."
+                echo "::warning::ADMIN_PASSWORD is not configured in backend/.env (or is still 'admin123'). Add the ADMIN_PASSWORD secret."
               else
-                echo "Backend admin password already configured; keeping the existing value."
+                echo "Admin password already configured; keeping the existing value."
               fi
             fi
 

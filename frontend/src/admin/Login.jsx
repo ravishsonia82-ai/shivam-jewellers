@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Gem, Lock, Mail } from 'lucide-react'
 import { inputCls, btnPrimary } from './Field'
-import { isFirebaseConfigured } from '../lib/firebase'
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('')
@@ -74,13 +73,6 @@ export default function Login({ onLogin }) {
             {busy ? 'Signing in…' : 'Sign In'}
           </button>
         </form>
-
-        {!isFirebaseConfigured && (
-          <p className="mt-5 text-center text-xs leading-relaxed text-charcoal/50">
-            Firebase not configured yet. Add your Firebase project keys to{' '}
-            <code className="text-maroon-600">.env</code>.
-          </p>
-        )}
       </div>
     </div>
   )

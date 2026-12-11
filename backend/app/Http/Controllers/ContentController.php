@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Content;
+use App\Services\AdminAuth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -22,18 +23,21 @@ class ContentController extends Controller
     }
 
     /**
-     * Verify the admin password (the panel then sends it as a header).
+     * Verify the admin email + password and issue a signed access token.
      */
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, AdminAuth $adminAuth): JsonResponse
     {
+        $email = (string) $request->input('email');
         $password = (string) $request->input('password');
-        $expected = (string) config('admin.password', 'admin123');
 
-        if (! hash_equals($expected, $password)) {
-            return response()->json(['error' => 'Incorrect password'], 401);
+        if (! $adminAuth->attempt($email, $password)) {
+            return response()->json(['error' => 'Incorrect email or password'], 401);
         }
 
-        return response()->json(['ok' => true]);
+        return response()->json([
+            'token' => $adminAuth->issueToken(),
+            'user' => ['email' => strtolower(trim($email))],
+        ]);
     }
 
     /**

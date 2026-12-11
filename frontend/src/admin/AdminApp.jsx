@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Gem, LogOut, ExternalLink, Loader2 } from 'lucide-react'
-import { api, clearPassword, setPassword } from '../lib/api'
-import {
-  getAdminUser,
-  setAdminUser,
-  clearAdminUser,
-  signInAdmin,
-  signOutAdmin,
-} from '../lib/firebase'
+import { api, clearToken, clearAdminUser, isAuthenticated } from '../lib/api'
 import { useSiteData } from '../context/SiteDataContext'
 import Login from './Login'
 import CollectionEditor from './CollectionEditor'
@@ -29,12 +22,10 @@ const SECTION_META = {
   settings: { title: 'Site Settings', description: 'Business details, navigation and filter categories.' },
 }
 
-const BACKEND_ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123'
-
 export default function AdminApp() {
   const { refresh } = useSiteData()
   const navigate = useNavigate()
-  const [authed, setAuthed] = useState(() => Boolean(getAdminUser()))
+  const [authed, setAuthed] = useState(() => isAuthenticated())
   const [content, setContent] = useState(null)
   const [active, setActive] = useState('products')
   const [error, setError] = useState('')
@@ -76,16 +67,13 @@ export default function AdminApp() {
   }
 
   const handleLogin = async (email, password) => {
-    const cred = await signInAdmin(email, password)
-    setAdminUser(cred.user)
-    setPassword(BACKEND_ADMIN_PASSWORD)
+    await api.login(email, password)
     setAuthed(true)
   }
 
   const handleLogout = () => {
-    signOutAdmin().catch(() => {})
+    clearToken()
     clearAdminUser()
-    clearPassword()
     setAuthed(false)
     setContent(null)
     setActive('products')
