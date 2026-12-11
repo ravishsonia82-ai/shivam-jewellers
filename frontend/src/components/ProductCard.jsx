@@ -49,11 +49,11 @@ export default function ProductCard({ product, onOpen }) {
         </div>
 
         {/* Actions */}
-        <div className="mt-auto flex items-center justify-between pt-3">
+        <div className="mt-auto flex flex-col gap-2.5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:pt-3">
           <button
             type="button"
             onClick={() => onOpen(product)}
-            className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-white transition-colors hover:text-gold-light"
+            className="inline-flex items-center justify-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-white transition-colors hover:text-gold-light sm:justify-start"
           >
             View Details
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={1.8} />
@@ -64,7 +64,7 @@ export default function ProductCard({ product, onOpen }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Enquire about ${product.name} on WhatsApp`}
-            className="inline-flex items-center justify-center rounded-full border border-gold-deep/60 bg-green-900 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white shadow-card transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:text-white"
+            className="inline-flex w-full items-center justify-center rounded-full border border-gold-deep/60 bg-green-900 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white shadow-card transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:text-white sm:w-auto"
           >
             ENQUIRY
           </a>
