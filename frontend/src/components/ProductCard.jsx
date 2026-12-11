@@ -39,7 +39,12 @@ export default function ProductCard({ product, onOpen }) {
 
       {/* Copy */}
       <div className="relative flex flex-1 flex-col px-2.5 pb-1.5 pt-4">
-        <h3 className="font-serif text-xl font-medium leading-snug text-gold-light drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">{product.name}</h3>
+        <h3
+          title={product.name}
+          className="truncate font-serif text-base font-medium leading-snug text-gold-light drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] sm:text-xl"
+        >
+          {product.name}
+        </h3>
 
         {/* Gold diamond divider */}
         <div className="mt-3 flex items-center gap-2" aria-hidden="true">
