@@ -1,0 +1,549 @@
+name: Deploy Shivam Jewellers to Hostinger
+
+# Deploys the React (Vite) storefront + the Laravel content API to Hostinger
+# shared hosting over SSH.
+#
+# Server layout:
+#   public_html/            -> React SPA (index.html + hashed assets)
+#   public_html/backend/    -> Laravel API (entry: backend/public/index.php)
+#
+# The storefront calls the API on the same origin (`/api`), and admin image
+# uploads go straight to Cloudinary from the browser.
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      reset_database:
+        description: "DESTRUCTIVE: drop all tables, migrate and re-seed the storefront content"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Write production frontend env
+        working-directory: frontend
+        env:
+          VITE_ADMIN_PASSWORD: ${{ secrets.VITE_ADMIN_PASSWORD }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
+          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
+        run: |
+          set -euo pipefail
+
+          # Vite inlines every VITE_* value at build time, so all admin-panel
+          # config must be written before `npm run build`.
+          {
+            echo "VITE_API_URL=/api"
+            echo "VITE_ADMIN_PASSWORD=${VITE_ADMIN_PASSWORD:-admin123}"
+            echo "VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}"
+            echo "VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}"
+            echo "VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}"
+            echo "VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}"
+            echo "VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}"
+            echo "VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}"
+            echo "VITE_CLOUDINARY_CLOUD_NAME=${VITE_CLOUDINARY_CLOUD_NAME}"
+            echo "VITE_CLOUDINARY_UPLOAD_PRESET=${VITE_CLOUDINARY_UPLOAD_PRESET}"
+          } > .env.production
+
+          if [ -z "${VITE_ADMIN_PASSWORD}" ]; then
+            echo "::warning::VITE_ADMIN_PASSWORD is not set. The admin panel will fall back to 'admin123'; keep backend ADMIN_PASSWORD in sync."
+          fi
+          if [ -z "${VITE_CLOUDINARY_CLOUD_NAME}" ] || [ -z "${VITE_CLOUDINARY_UPLOAD_PRESET}" ]; then
+            echo "::warning::Cloudinary secrets are missing. Admin image uploads will not work on the live site."
+          fi
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Resolve deploy target from GitHub secrets
+        id: deploy_target
+        env:
+          RAW_HOST: ${{ secrets.HOSTINGER_HOST }}
+          RAW_USER: ${{ secrets.HOSTINGER_USERNAME }}
+          RAW_PASSWORD: ${{ secrets.HOSTINGER_PASSWORD }}
+          RAW_PORT: ${{ secrets.HOSTINGER_PORT }}
+          RAW_PUBLIC_HTML: ${{ secrets.HOSTINGER_PUBLIC_HTML }}
+          RAW_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$RAW_HOST" ] || [ -z "$RAW_USER" ] || [ -z "$RAW_PASSWORD" ]; then
+            echo "::error::HOSTINGER_HOST, HOSTINGER_USERNAME and HOSTINGER_PASSWORD secrets are required."
+            exit 1
+          fi
+
+          PORT="$(printf '%s' "$RAW_PORT" | tr -d '[:space:]\r\n')"
+          PORT="${PORT:-65002}"
+
+          TARGET="$(printf '%s' "$RAW_PUBLIC_HTML" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          TARGET="${TARGET%/}"
+
+          if [ -z "$TARGET" ]; then
+            echo "::error::HOSTINGER_PUBLIC_HTML secret is required."
+            exit 1
+          fi
+
+          if ! command -v sshpass >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq sshpass
+          fi
+
+          HOST="${RAW_HOST#http://}"
+          HOST="${HOST#https://}"
+          HOST="${HOST%%/*}"
+          HOST="${HOST%%:*}"
+          HOST="$(printf '%s' "$HOST" | tr -d '[:space:]')"
+
+          if [ -z "$HOST" ]; then
+            echo "::error::HOSTINGER_HOST is empty after removing the URL scheme. Set it to the SSH host/IP from Hostinger hPanel -> Websites -> Manage -> Advanced -> SSH Access."
+            exit 1
+          fi
+
+          # A TCP connect failure (timeout/refused) is a host/port problem, not
+          # a password problem. Probe an IPv4 address first so an unreachable
+          # IPv6 record cannot produce a misleading timeout.
+          echo "==> Checking network reachability to target port $PORT"
+          RESOLVED_IPS="$(getent ahostsv4 "$HOST" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+          if [ -n "$RESOLVED_IPS" ]; then
+            echo "    ${HOST} resolves to (IPv4): ${RESOLVED_IPS}"
+          else
+            echo "    No IPv4 DNS record found for ${HOST} (fine if this is already an IP address)."
+          fi
+
+          PROBE_HOST="$HOST"
+          FIRST_IPV4="$(printf '%s' "$RESOLVED_IPS" | awk '{print $1}')"
+          if [ -n "$FIRST_IPV4" ]; then
+            PROBE_HOST="$FIRST_IPV4"
+          fi
+
+          if ! timeout 15 bash -c "exec 3<>/dev/tcp/${PROBE_HOST}/${PORT}" 2>/dev/null; then
+            echo "::error::Cannot open a TCP connection to ${HOST}:${PORT} (probe: ${PROBE_HOST}:${PORT}). This is a host/port/network problem, not a password problem. Use the exact SSH host/IP and port shown in Hostinger hPanel -> Websites -> Manage -> Advanced -> SSH Access. If the SSH port is not 65002, add or correct the HOSTINGER_PORT secret. Also make sure SSH access is enabled for the hosting account."
+            exit 1
+          fi
+          echo "    TCP connection to ${PROBE_HOST}:${PORT} succeeded."
+
+          # Always verify credentials before uploading, even when an absolute
+          # path was supplied. A bad username/password fails here with a clear
+          # message instead of deep inside the scp step.
+          SSH_ERR_FILE="$(mktemp)"
+          if ! HOME_DIR=$(sshpass -p "$RAW_PASSWORD" ssh -4 -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 "$RAW_USER@$HOST" 'printf "%s" "$HOME"' 2>"$SSH_ERR_FILE" | tr -d '\r\n'); then
+            echo "--- SSH login error ---"
+            cat "$SSH_ERR_FILE" || true
+            echo "-----------------------"
+            if grep -qiE 'timed out|Connection refused|No route to host|Network is unreachable' "$SSH_ERR_FILE"; then
+              echo "::error::SSH could not connect to ${HOST}:${PORT}. Verify HOSTINGER_HOST and HOSTINGER_PORT from Hostinger hPanel -> SSH Access and confirm SSH access is enabled."
+            elif grep -qiE 'Permission denied|Authentication failed' "$SSH_ERR_FILE"; then
+              echo "::error::SSH reached ${HOST}:${PORT} but login was rejected. Verify HOSTINGER_USERNAME and HOSTINGER_PASSWORD."
+            else
+              echo "::error::SSH login to ${HOST}:${PORT} failed. See the SSH error above."
+            fi
+            rm -f "$SSH_ERR_FILE"
+            exit 1
+          fi
+          rm -f "$SSH_ERR_FILE"
+          if [ -z "$HOME_DIR" ]; then
+            echo "::error::SSH login worked but the remote home directory could not be resolved."
+            exit 1
+          fi
+
+          if [[ "$TARGET" != /* ]]; then
+            TARGET="$HOME_DIR/${TARGET#./}"
+          fi
+
+          if [[ "$TARGET" != *"/public_html" ]]; then
+            echo "::error::HOSTINGER_PUBLIC_HTML must point to the site's public_html directory."
+            exit 1
+          fi
+
+          # Verify the resolved path exists or can be created by this SSH user.
+          echo "==> Verifying deploy target is writable: $TARGET"
+          if ! WRITE_TEST=$(sshpass -p "$RAW_PASSWORD" ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 "$RAW_USER@$HOST" "mkdir -p '$TARGET' && touch '$TARGET/.deploy_write_test' && rm -f '$TARGET/.deploy_write_test' && echo DEPLOY_TARGET_OK" 2>&1); then
+            echo "$WRITE_TEST"
+            echo "::error::Cannot create or write to $TARGET as $RAW_USER. Set HOSTINGER_PUBLIC_HTML to a path that exists in this account's home ($HOME_DIR)."
+            exit 1
+          fi
+          if ! printf '%s' "$WRITE_TEST" | grep -q "DEPLOY_TARGET_OK"; then
+            echo "$WRITE_TEST"
+            echo "::error::Deploy target write test did not complete for $TARGET."
+            exit 1
+          fi
+          sshpass -p "$RAW_PASSWORD" ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 "$RAW_USER@$HOST" "df -h '$TARGET' 2>/dev/null | tail -n 1; df -i '$TARGET' 2>/dev/null | tail -n 1" || true
+
+          # Optional hard guard: when DEPLOY_DOMAIN is set, refuse to deploy to
+          # any other domain so a stale secret can never push to the old site.
+          TARGET_DOMAIN=$(printf '%s' "$TARGET" | sed -n 's#.*/domains/\([^/]*\)/public_html.*#\1#p')
+          EXPECTED_DOMAIN="$(printf '%s' "$RAW_DOMAIN" | tr -d '[:space:]\r\n')"
+          if [ -n "$EXPECTED_DOMAIN" ]; then
+            EXPECTED_DOMAIN="${EXPECTED_DOMAIN#http://}"
+            EXPECTED_DOMAIN="${EXPECTED_DOMAIN#https://}"
+            EXPECTED_DOMAIN="${EXPECTED_DOMAIN%%/*}"
+            if [ -z "$TARGET_DOMAIN" ]; then
+              echo "::warning::HOSTINGER_PUBLIC_HTML does not contain /domains/<domain>/public_html, so it cannot be checked against DEPLOY_DOMAIN."
+            elif [ "$TARGET_DOMAIN" != "$EXPECTED_DOMAIN" ]; then
+              echo "::error::Deploy target resolves to domain '$TARGET_DOMAIN' but DEPLOY_DOMAIN is '$EXPECTED_DOMAIN'. Refusing to deploy to a different website."
+              exit 1
+            fi
+          fi
+
+          echo "Using deployment target from HOSTINGER_PUBLIC_HTML secret."
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+          echo "path=$TARGET" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare deployment files
+        run: |
+          set -euo pipefail
+          rm -rf deploy
+          mkdir -p deploy
+
+          # React SPA (Vite build output) goes directly to the web root.
+          cp -r frontend/dist/. deploy/
+
+          # scp skips dotfiles, so ship the web-root config under a normal name
+          # and rename it to .htaccess in the SSH step.
+          cp htaccess.production deploy/htaccess.conf
+
+          # Laravel content API lives in /backend and is reached only through /api.
+          mkdir -p deploy/backend
+          cp -r backend/. deploy/backend/
+          rm -rf deploy/backend/tests
+          rm -rf deploy/backend/vendor
+          rm -rf deploy/backend/node_modules
+
+          # Local/dev-only files never belong on the server.
+          rm -rf deploy/backend/.agents
+          rm -rf deploy/backend/.claude
+          rm -f deploy/backend/.env
+          rm -f deploy/backend/AGENTS.md
+          rm -f deploy/backend/CLAUDE.md
+          rm -f deploy/backend/opencode.json
+          rm -f deploy/backend/boost.json
+          rm -f deploy/backend/phpunit.xml
+          rm -f deploy/backend/database/database.sqlite
+
+          # Never upload local caches, sessions or compiled views.
+          rm -rf deploy/backend/storage/framework/cache/*
+          rm -rf deploy/backend/storage/framework/sessions/*
+          rm -rf deploy/backend/storage/framework/views/*
+          rm -rf deploy/backend/storage/logs/*
+          rm -f deploy/backend/bootstrap/cache/*.php
+
+          # Keep Laravel's writable directories even when empty in git.
+          mkdir -p \
+            deploy/backend/storage/framework/cache \
+            deploy/backend/storage/framework/sessions \
+            deploy/backend/storage/framework/views \
+            deploy/backend/storage/logs \
+            deploy/backend/bootstrap/cache
+
+          # Never upload environment files. The server keeps its own .env.
+          find deploy -type f \( -name '.env' -o -name '.env.*' \) ! -name '.env.example' -delete
+          if find deploy -type f \( -name '.env' -o -name '.env.*' \) ! -name '.env.example' | grep -q .; then
+            echo "::error::Refusing to deploy because an environment file is present in the deployment package."
+            exit 1
+          fi
+
+          # Deployment marker used to verify the upload landed on the live site.
+          printf '%s\n' "$GITHUB_SHA" > deploy/version.txt
+
+          # Upload index.html separately (last), after hashed assets exist.
+          rm -f deploy/index.html
+
+      - name: Upload site files to Hostinger
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USERNAME }}
+          password: ${{ secrets.HOSTINGER_PASSWORD }}
+          port: ${{ steps.deploy_target.outputs.port }}
+          timeout: 300s
+          command_timeout: 20m
+          source: "deploy/*"
+          target: ${{ steps.deploy_target.outputs.path }}
+          strip_components: 1
+          overwrite: true
+
+      - name: Upload index.html last
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USERNAME }}
+          password: ${{ secrets.HOSTINGER_PASSWORD }}
+          port: ${{ steps.deploy_target.outputs.port }}
+          timeout: 300s
+          command_timeout: 20m
+          source: "frontend/dist/index.html"
+          target: ${{ steps.deploy_target.outputs.path }}
+          strip_components: 2
+          overwrite: true
+
+      - name: Run Laravel deployment commands
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          ADMIN_PASSWORD_SECRET: ${{ secrets.ADMIN_PASSWORD }}
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USERNAME }}
+          password: ${{ secrets.HOSTINGER_PASSWORD }}
+          port: ${{ steps.deploy_target.outputs.port }}
+          timeout: 300s
+          command_timeout: 20m
+          envs: ADMIN_PASSWORD_SECRET
+          script: |
+            set -e
+            PUBLIC_HTML="${{ steps.deploy_target.outputs.path }}"
+            DEPLOY_HOST="${{ secrets.HOSTINGER_HOST }}"
+            DEPLOY_HOST="${DEPLOY_HOST#http://}"
+            DEPLOY_HOST="${DEPLOY_HOST#https://}"
+            DEPLOY_HOST="${DEPLOY_HOST%%/*}"
+            DEPLOY_HOST="${DEPLOY_HOST%%:*}"
+
+            echo "Deploy target path: $PUBLIC_HTML"
+
+            DERIVED_DOMAIN=$(printf '%s' "$PUBLIC_HTML" | sed -n 's#.*/domains/\([^/]*\)/public_html.*#\1#p')
+            if [ -n "$DERIVED_DOMAIN" ]; then
+              SITE_URL="https://$DERIVED_DOMAIN"
+            else
+              case "$DEPLOY_HOST" in
+                *.*) SITE_URL="https://$DEPLOY_HOST" ;;
+                *)
+                  echo "::error::Could not determine the public site URL."
+                  exit 1
+                  ;;
+              esac
+            fi
+            echo "==> Site URL: $SITE_URL"
+
+            echo "==> Install web-root config"
+            cd "$PUBLIC_HTML"
+            if [ -f htaccess.conf ]; then
+              mv -f htaccess.conf .htaccess
+            fi
+            rm -f htaccess
+            rm -rf "$PUBLIC_HTML/dist"
+
+            cd "$PUBLIC_HTML/backend"
+
+            echo "==> Configure application environment"
+            if [ ! -f .env ]; then cp .env.example .env; fi
+
+            # Remove a UTF-8 BOM from the first line. A BOM makes the first key
+            # parse as "\xEF\xBB\xBFAPP_NAME", which breaks dotenv.
+            sed -i '1s/^\xEF\xBB\xBF//' .env
+
+            # Self-heal an APP_NAME line that an earlier deploy appended without
+            # a trailing newline (e.g. "LOG_LEVEL=warningAPP_NAME=...").
+            sed -i 's/\([^[:space:]]\)APP_NAME="Shivam Jewellers"/\1\nAPP_NAME="Shivam Jewellers"/g' .env
+
+            set_env() {
+              key="$1"; value="$2"
+              if grep -q "^${key}=" .env; then
+                sed -i "s|^${key}=.*|${key}=${value}|" .env
+              else
+                if [ -n "$(tail -c 1 .env 2>/dev/null)" ]; then printf '\n' >> .env; fi
+                printf '%s=%s\n' "$key" "$value" >> .env
+              fi
+            }
+
+            set_env APP_NAME '"Shivam Jewellers"'
+            set_env APP_ENV production
+            set_env APP_DEBUG false
+            set_env APP_URL "$SITE_URL"
+            set_env LOG_LEVEL warning
+
+            # The admin panel's VITE_ADMIN_PASSWORD (build time) must match this
+            # value (runtime, sent as X-Admin-Password). Set it once on the
+            # server or pass the ADMIN_PASSWORD GitHub secret.
+            if [ -n "${ADMIN_PASSWORD_SECRET:-}" ]; then
+              if grep -q '^ADMIN_PASSWORD=' .env; then
+                ADMIN_PASSWORD_SECRET="$ADMIN_PASSWORD_SECRET" awk '
+                  BEGIN { FS = OFS = "=" }
+                  /^ADMIN_PASSWORD=/ { print "ADMIN_PASSWORD=" ENVIRON["ADMIN_PASSWORD_SECRET"]; next }
+                  { print }
+                ' .env > .env.tmp && mv .env.tmp .env
+              else
+                printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD_SECRET" >> .env
+              fi
+              echo "Backend admin password set from the ADMIN_PASSWORD secret."
+            else
+              CURRENT_ADMIN_PASSWORD=$(grep -E '^ADMIN_PASSWORD=' .env | tail -n 1 | cut -d= -f2- | tr -d ' \r')
+              if [ -z "$CURRENT_ADMIN_PASSWORD" ] || [ "$CURRENT_ADMIN_PASSWORD" = "admin123" ]; then
+                echo "::warning::ADMIN_PASSWORD is not configured in backend/.env (or is still 'admin123'). Add the ADMIN_PASSWORD secret or set it in backend/.env, and keep VITE_ADMIN_PASSWORD identical."
+              else
+                echo "Backend admin password already configured; keeping the existing value."
+              fi
+            fi
+
+            if grep -qE '^DB_CONNECTION=sqlite' .env; then
+              echo "::warning::DB_CONNECTION is sqlite. On Hostinger, configure MySQL credentials in backend/.env (DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD)."
+              # Keep a first deploy working on SQLite when MySQL is not set up yet.
+              if [ ! -f database/database.sqlite ]; then
+                touch database/database.sqlite
+                echo "Created database/database.sqlite"
+              fi
+            fi
+
+            # The default `php` on some hosting accounts is still 8.0, so probe
+            # for the newest compatible CLI binary before giving up.
+            PHP_BIN=""
+            for candidate in php php8.4 php8.3 php83 /usr/bin/php8.4 /usr/bin/php8.3 /opt/alt/php83/usr/bin/php /opt/alt/php84/usr/bin/php /usr/local/bin/php8.3; do
+              if command -v "$candidate" >/dev/null 2>&1; then
+                CANDIDATE_BIN="$(command -v "$candidate")"
+              elif [ -x "$candidate" ]; then
+                CANDIDATE_BIN="$candidate"
+              else
+                continue
+              fi
+              if "$CANDIDATE_BIN" -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);' >/dev/null 2>&1; then
+                PHP_BIN="$CANDIDATE_BIN"
+                break
+              fi
+            done
+
+            echo "==> PHP version"
+            if [ -z "$PHP_BIN" ]; then
+              echo "Default CLI PHP: $(php -v 2>/dev/null | head -n 1 || echo 'not found')"
+              echo "::error::No PHP 8.3+ CLI binary found. In Hostinger hPanel open Websites -> Manage -> Advanced -> PHP Configuration and select PHP 8.3 (or newer) for the site, then redeploy."
+              exit 1
+            fi
+            echo "Using PHP binary: $PHP_BIN"
+            $PHP_BIN -v || true
+
+            if command -v composer >/dev/null 2>&1; then
+              COMPOSER_BIN="$PHP_BIN $(command -v composer)"
+            else
+              COMPOSER_BIN="$PHP_BIN /usr/local/bin/composer"
+            fi
+
+            echo "==> Composer install"
+            if ! $COMPOSER_BIN install --no-dev --optimize-autoloader --no-scripts; then
+              echo "::error::Composer install failed. Aborting so the site is not left with missing PHP packages."
+              exit 1
+            fi
+            $PHP_BIN artisan package:discover --ansi || true
+
+            if ! grep -qE '^APP_KEY=.{20,}' .env; then
+              echo "==> Generating application key"
+              $PHP_BIN artisan config:clear || true
+              $PHP_BIN artisan key:generate --force
+            fi
+
+            echo "==> Writable directories"
+            chmod -R ug+rwx storage bootstrap/cache 2>/dev/null || true
+
+            echo "==> Clear caches"
+            $PHP_BIN artisan config:clear || true
+            $PHP_BIN artisan route:clear || true
+            $PHP_BIN artisan view:clear || true
+            $PHP_BIN artisan cache:clear || true
+
+            echo "==> Run database migrations"
+            if [ "${{ inputs.reset_database }}" = "true" ]; then
+              echo "!! Dropping all tables and re-running migrations"
+              $PHP_BIN artisan migrate:fresh --force
+            else
+              $PHP_BIN artisan migrate --force --graceful
+
+              # A legacy migration can stay "pending" on an already migrated
+              # database and abort the batch, so apply the rest one by one.
+              PENDING_MIGRATIONS=$($PHP_BIN artisan migrate:status 2>/dev/null | grep -i "pending" | awk '{print $1}')
+              for PENDING in $PENDING_MIGRATIONS; do
+                echo "==> Applying pending migration: $PENDING"
+                $PHP_BIN artisan migrate --force --path="database/migrations/${PENDING}.php" || true
+              done
+            fi
+
+            # Seed the storefront content only when the contents table is empty,
+            # so live edits made in /admin are never overwritten.
+            CONTENT_COUNT=$($PHP_BIN artisan tinker --execute='echo \App\Models\Content::count();' 2>/dev/null | tail -n 1 | tr -cd '0-9')
+            if [ -z "$CONTENT_COUNT" ] || [ "$CONTENT_COUNT" = "0" ]; then
+              echo "==> No storefront content found; seeding database/seed-data/content.json"
+              $PHP_BIN artisan db:seed --force
+            else
+              echo "==> Storefront content present ($CONTENT_COUNT sections); skipping seeders"
+            fi
+
+            MIGRATE_STATUS=$($PHP_BIN artisan migrate:status || true)
+            printf '%s\n' "$MIGRATE_STATUS"
+            if printf '%s\n' "$MIGRATE_STATUS" | grep -qi "pending"; then
+              echo "::warning::Some migrations are still pending on the server."
+            fi
+
+            echo "==> Rebuild caches"
+            $PHP_BIN artisan config:cache || true
+            $PHP_BIN artisan route:cache || true
+            $PHP_BIN artisan view:cache || true
+
+            echo "==> Verify uploaded files at the target"
+            if [ ! -f "$PUBLIC_HTML/index.html" ] || [ ! -f "$PUBLIC_HTML/backend/artisan" ]; then
+              echo "::error::Frontend or backend files were not found at $PUBLIC_HTML. Check HOSTINGER_PUBLIC_HTML."
+              exit 1
+            fi
+            if [ ! -f "$PUBLIC_HTML/version.txt" ] || [ "$(cat "$PUBLIC_HTML/version.txt")" != "${{ github.sha }}" ]; then
+              echo "::error::Uploaded files at $PUBLIC_HTML do not match this commit."
+              exit 1
+            fi
+            echo "Uploaded version matches this commit."
+
+            echo "==> Verify website"
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$SITE_URL" || true)
+            echo "Homepage responded with HTTP $HTTP_CODE"
+            API_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$SITE_URL/api/content" || true)
+            echo "Content API responded with HTTP $API_CODE"
+            API_BODY=$(curl -fsS "$SITE_URL/api/content" || true)
+            if ! printf '%s' "$API_BODY" | head -c 1 | grep -q '{'; then
+              echo "::error::The content API did not return a JSON object. Check DB credentials, APP_KEY and the /api rewrite."
+              exit 1
+            fi
+
+            LIVE_VERSION=$(curl -fsS "$SITE_URL/version.txt?deploy=${{ github.sha }}" || true)
+            if [ "$LIVE_VERSION" != "${{ github.sha }}" ]; then
+              echo "::error::Deployed files are not being served at $SITE_URL. The Hostinger document root probably points to a different folder than $PUBLIC_HTML."
+              exit 1
+            fi
+            echo "Live site version matches this deployment."
+
+            if [ "$HTTP_CODE" -ge 400 ] 2>/dev/null; then
+              echo "::error::Homepage returned HTTP $HTTP_CODE."
+              exit 1
+            fi
+            if [ "$API_CODE" -ge 400 ] 2>/dev/null; then
+              echo "::error::API returned HTTP $API_CODE. Check DB credentials, APP_KEY and /api rewrite."
+              exit 1
+            fi
+
+            echo "==> Deployment complete"

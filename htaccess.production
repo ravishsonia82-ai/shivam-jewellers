@@ -1,0 +1,172 @@
+# Shivam Jewellers - production web-root .htaccess
+#
+# Layout on the server:
+#   public_html/            -> React SPA (BrowserRouter) index.html + hashed assets
+#   public_html/backend/    -> Laravel content API (public entry: backend/public/index.php)
+#
+# The storefront and the API share one origin:
+#   VITE_API_URL=/api
+#   https://your-domain.com/api/content
+#
+# Jewellery images are hosted on Cloudinary (and some legacy remote URLs), so
+# no local /storage symlink or media folder is required on the web root.
+
+RewriteEngine On
+RewriteBase /
+
+<IfModule mod_negotiation.c>
+  Options -MultiViews -Indexes
+</IfModule>
+
+DirectoryIndex index.html
+
+########################################
+# Correct MIME types
+########################################
+
+<IfModule mod_mime.c>
+  AddDefaultCharset UTF-8
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+  AddType application/json .json
+  AddType application/manifest+json .webmanifest
+  AddType image/svg+xml .svg
+  AddType image/x-icon .ico
+  AddType image/png .png
+  AddType image/jpeg .jpg .jpeg
+  AddType image/webp .webp
+  AddType image/avif .avif
+  AddType application/pdf .pdf
+  AddType font/woff2 .woff2
+  AddType font/woff .woff
+  AddType font/ttf .ttf
+</IfModule>
+
+########################################
+# Force non-www. HTTPS is enabled from the Hostinger panel so the
+# reverse proxy does not create a redirect loop.
+########################################
+
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+
+########################################
+# Forward the Authorization header to PHP (Laravel).
+########################################
+
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+########################################
+# Never expose the Laravel application directory.
+# Only the /api rewrite below may reach backend/.
+# REDIRECT_STATUS is empty only on the first, client-initiated pass.
+########################################
+
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^backend(/|$) - [F,L]
+
+########################################
+# Block hidden files (.env, .git, .htaccess ...) except ACME/SSL challenges,
+# plus logs, database files and Composer manifests.
+########################################
+
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule (^|/)\. - [F,L]
+
+<FilesMatch "(^artisan$|^composer\.(json|lock)$|^package(-lock)?\.json$|\.(log|sqlite3?)$)">
+  Require all denied
+</FilesMatch>
+
+########################################
+# Existing files or folders
+########################################
+
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+########################################
+# Missing static assets -> real 404
+# Do not send a missing .js/.css file back as index.html.
+########################################
+
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteCond %{REQUEST_URI} \.(js|mjs|css|map|json|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|otf|mp4|webm|pdf)$ [NC]
+RewriteRule ^ - [R=404,L]
+
+########################################
+# Laravel content API (same origin: /api/...)
+########################################
+
+RewriteRule ^api(/.*)?$ backend/public/index.php [QSA,L]
+
+########################################
+# Normalise trailing slashes on SPA routes.
+# The Vite build uses relative asset URLs, so "/collections/" would look for
+# "/collections/assets/...". Redirect it to "/collections" before the SPA
+# fallback so hashed assets always resolve from the web root.
+########################################
+
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteCond %{REQUEST_URI} (.+)/$
+RewriteRule ^ %1 [L,R=301]
+
+########################################
+# React SPA fallback (BrowserRouter)
+########################################
+
+RewriteRule ^ index.html [L]
+
+########################################
+# Security headers
+########################################
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  Header always set X-Permitted-Cross-Domain-Policies "none"
+  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+
+  # Always fetch the latest HTML shell so it points at the newest hashed assets.
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header unset Expires
+  </FilesMatch>
+
+  <FilesMatch "^version\.txt$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+  </FilesMatch>
+
+  <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+########################################
+# Compression
+########################################
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+########################################
+# Cache (Vite assets are content-hashed)
+########################################
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType application/manifest+json "access plus 1 week"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/avif "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>

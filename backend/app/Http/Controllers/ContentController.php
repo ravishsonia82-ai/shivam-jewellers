@@ -27,7 +27,7 @@ class ContentController extends Controller
     public function login(Request $request): JsonResponse
     {
         $password = (string) $request->input('password');
-        $expected = (string) env('ADMIN_PASSWORD', 'admin123');
+        $expected = (string) config('admin.password', 'admin123');
 
         if (! hash_equals($expected, $password)) {
             return response()->json(['error' => 'Incorrect password'], 401);

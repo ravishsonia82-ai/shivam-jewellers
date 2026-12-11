@@ -16,7 +16,7 @@ class CheckAdminPassword
     public function handle(Request $request, Closure $next): Response
     {
         $provided = $request->header('X-Admin-Password');
-        $expected = (string) env('ADMIN_PASSWORD', 'admin123');
+        $expected = (string) config('admin.password', 'admin123');
 
         if ($provided === null || ! hash_equals($expected, (string) $provided)) {
             return response()->json(['error' => 'Unauthorized'], 401);
