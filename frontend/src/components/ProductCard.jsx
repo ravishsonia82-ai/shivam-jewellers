@@ -77,8 +77,8 @@ export default function ProductCard({ product, onOpen }) {
             className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.08]"
           />
         </span>
-        {/* Category badge */}
-        <span className="absolute left-3 top-3 rounded-full border border-gold-deep/60 bg-maroon-950/70 px-3 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-gold-dark backdrop-blur-sm">
+        {/* Category badge – hidden on mobile where the card is too narrow */}
+        <span className="absolute left-3 top-3 hidden rounded-full border border-gold-deep/60 bg-maroon-950/70 px-3 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-gold-dark backdrop-blur-sm sm:inline-block">
           {product.category}
         </span>
       </button>
