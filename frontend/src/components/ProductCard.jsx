@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useSiteData } from '../context/SiteDataContext'
 
@@ -7,12 +8,57 @@ import { useSiteData } from '../context/SiteDataContext'
  */
 export default function ProductCard({ product, onOpen }) {
   const { waLink, waMessages } = useSiteData()
+  const titleRef = useRef(null)
+
+  // Shrink the title just enough to keep the full product name on one line,
+  // which matters most on the narrow two-column mobile grid.
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+
+    let lastWidth = -1
+
+    const fit = () => {
+      const available = el.clientWidth
+
+      // Only react to width changes: shrinking the font alters the title's
+      // height, which would otherwise re-trigger the observer in a loop.
+      if (available <= 0 || available === lastWidth) return
+      lastWidth = available
+
+      el.style.fontSize = ''
+      const base = parseFloat(getComputedStyle(el).fontSize) || 16
+
+      if (el.scrollWidth > available) {
+        const size = Math.max(6.5, (base * available) / el.scrollWidth)
+        el.style.fontSize = `${size.toFixed(2)}px`
+      }
+    }
+
+    fit()
+
+    // Re-fit once the web font has loaded (fallback metrics differ).
+    if (document.fonts?.ready) {
+      document.fonts.ready
+        .then(() => {
+          lastWidth = -1
+          fit()
+        })
+        .catch(() => {})
+    }
+
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+
+    return () => observer.disconnect()
+  }, [product.name])
+
   return (
-    <article className="group relative flex h-full flex-col rounded-[20px] border border-gold-deep/60 bg-gradient-to-b from-maroon-500 via-maroon-600 to-maroon-800 p-2.5 shadow-card transition-all duration-500 hover:-translate-y-2 hover:border-gold-dark hover:shadow-[0_24px_60px_-24px_rgba(138,107,49,0.45)]">
+    <article className="group relative flex h-full flex-col rounded-[20px] border border-gold-deep/60 bg-gradient-to-b from-maroon-500 via-maroon-600 to-maroon-800 p-2 shadow-card transition-all duration-500 hover:-translate-y-2 hover:border-gold-dark hover:shadow-[0_24px_60px_-24px_rgba(138,107,49,0.45)] sm:p-2.5">
       {/* Ornamental inner frame */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-2.5 rounded-[14px] border border-gold-deep/50"
+        className="pointer-events-none absolute inset-2 rounded-[14px] border border-gold-deep/50 sm:inset-2.5"
       />
 
       {/* Product photograph */}
@@ -38,8 +84,9 @@ export default function ProductCard({ product, onOpen }) {
       </button>
 
       {/* Copy */}
-      <div className="relative flex flex-1 flex-col px-2.5 pb-1.5 pt-4">
+      <div className="relative flex flex-1 flex-col px-1.5 pb-1.5 pt-4 sm:px-2.5">
         <h3
+          ref={titleRef}
           title={product.name}
           className="truncate font-serif text-base font-medium leading-snug text-gold-light drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] sm:text-xl"
         >
