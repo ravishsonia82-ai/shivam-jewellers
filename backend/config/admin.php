@@ -15,6 +15,6 @@ return [
     |
     */
 
-    'password' => env('ADMIN_PASSWORD', 'admin123'),
+    'password' => env('ADMIN_PASSWORD') ?: 'admin123',
 
 ];
