@@ -10,8 +10,8 @@
  *      `VITE_CLOUDINARY_UPLOAD_PRESET` in `.env`.
  */
 export async function uploadImage(file, folder = 'shivam-jewellers') {
-  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
-  const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'drf1jsmzj'
+  const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'shivam-jewellers'
 
   if (!cloudName || !preset) {
     throw new Error('Cloudinary is not configured (missing cloud name or upload preset)')
