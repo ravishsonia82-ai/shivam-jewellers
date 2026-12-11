@@ -27,7 +27,7 @@ export default function Collections() {
     <section
       id="collections"
       aria-label="Shop by category"
-      className="scroll-mt-24 bg-ivory pt-6 pb-0 md:pt-8 md:pb-0"
+      className="scroll-mt-28 bg-ivory pt-6 pb-0 md:pt-8 md:pb-0"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <Reveal className="flex flex-col items-center text-center">

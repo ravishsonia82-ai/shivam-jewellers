@@ -24,7 +24,7 @@ export default function SectionHeading({
         </span>
       )}
       <h2
-        className={`mt-4 font-serif text-3xl leading-tight md:text-[2.6rem] md:leading-[1.15] ${titleColor} text-balance`}
+        className={`${kicker ? 'mt-4' : ''} font-serif text-3xl leading-tight md:text-[2.6rem] md:leading-[1.15] ${titleColor} text-balance`}
       >
         {title}
       </h2>

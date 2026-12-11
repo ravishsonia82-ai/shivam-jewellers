@@ -13,7 +13,7 @@ export default function About({ onExploreMore }) {
     <section
       id="about"
       aria-label="About Shivam Jewellers"
-      className="scroll-mt-24 bg-ivory py-24 md:py-28"
+      className="scroll-mt-28 bg-ivory py-24 md:py-28"
     >
       <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
         {/* Visual composition */}

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Gem, Menu, Phone, Search, X } from 'lucide-react'
+import { Gem, Menu, Search, X } from 'lucide-react'
 import { useSiteData } from '../context/SiteDataContext'
 import { useUI } from '../context/UIContext'
 import { navItemPath } from '../lib/routes'
+import { logoSrc } from '../lib/cloudinary'
 import WhatsAppIcon from './WhatsAppIcon'
 
 function BrandLockup({ logoUrl, businessName }) {
@@ -12,7 +13,7 @@ function BrandLockup({ logoUrl, businessName }) {
     <Link to="/" className="group flex items-center gap-3" aria-label={`${businessName} – home`}>
       {logoUrl ? (
         <img
-          src={logoUrl}
+          src={logoSrc(logoUrl)}
           alt={businessName}
           className="h-12 w-auto max-w-[220px] object-contain"
         />
@@ -58,82 +59,67 @@ export default function Navbar() {
 
   return (
     <>
-      {/* Top announcement bar */}
-      <div className="bg-maroon-700 py-2.5 text-center">
-        <p className="px-4 text-[11px] font-medium uppercase tracking-widest2 text-gold-pale">
-          {site.announcement}
-        </p>
-      </div>
-
-      {/* Sticky main header */}
-      <header
-        className={`sticky top-0 z-50 border-b transition-all duration-300 ${
-          scrolled
-            ? 'border-gold/25 bg-ivory/95 shadow-soft backdrop-blur-md'
-            : 'border-transparent bg-ivory'
-        }`}
-      >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
-          <BrandLockup logoUrl={site.logoUrl} businessName={site.businessName} />
-
-          {/* Desktop navigation */}
-          <nav aria-label="Primary" className="hidden items-center gap-7 xl:flex">
-            {navItems.map((item) => (
-              <Link
-                key={item.label}
-                to={navItemPath(item)}
-                className="group relative py-2 text-[12px] font-medium uppercase tracking-[0.14em] text-charcoal/75 transition-colors hover:text-maroon-600 focus:outline-none focus-visible:text-maroon-600"
-              >
-                {item.label}
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-gold transition-transform duration-300 group-hover:scale-x-100"
-                />
-              </Link>
-            ))}
-          </nav>
-
-          {/* Right actions */}
-          <div className="flex items-center gap-1.5 md:gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search jewellery"
-              className="flex h-10 w-10 items-center justify-center text-charcoal/70 transition-colors hover:text-maroon-600"
-            >
-              <Search className="h-[19px] w-[19px]" strokeWidth={1.7} />
-            </button>
-
-            <a
-              href={waLink(waMessages.general)}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Chat on WhatsApp"
-              className="hidden h-10 w-10 items-center justify-center text-charcoal/70 transition-colors hover:text-whatsapp sm:flex"
-            >
-              <WhatsAppIcon className="h-[19px] w-[19px]" />
-            </a>
-
-            <a
-              href={`tel:${site.phoneHref}`}
-              aria-label={`Call ${site.businessName}`}
-              className="hidden h-10 w-10 items-center justify-center text-charcoal/70 transition-colors hover:text-maroon-600 md:flex"
-            >
-              <Phone className="h-[18px] w-[18px]" strokeWidth={1.7} />
-            </a>
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-              className="flex h-10 w-10 items-center justify-center text-charcoal transition-colors hover:text-maroon-600 xl:hidden"
-            >
-              <Menu className="h-6 w-6" strokeWidth={1.6} />
-            </button>
-          </div>
+      {/* Announcement + header stay pinned together while scrolling */}
+      <div className="sticky top-0 z-50">
+        {/* Top announcement bar */}
+        <div className="bg-maroon-700 py-2.5 text-center">
+          <p className="px-4 text-[11px] font-medium uppercase tracking-widest2 text-gold-pale">
+            {site.announcement}
+          </p>
         </div>
-      </header>
+
+        {/* Main header */}
+        <header
+          className={`border-b transition-all duration-300 ${
+            scrolled
+              ? 'border-gold/25 bg-ivory/95 shadow-soft backdrop-blur-md'
+              : 'border-transparent bg-ivory'
+          }`}
+        >
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
+            <BrandLockup logoUrl={site.logoUrl} businessName={site.businessName} />
+
+            {/* Desktop navigation */}
+            <nav aria-label="Primary" className="hidden items-center gap-7 xl:flex">
+              {navItems.map((item) => (
+                <Link
+                  key={item.label}
+                  to={navItemPath(item)}
+                  className="group relative py-2 text-[12px] font-medium uppercase tracking-[0.14em] text-charcoal/75 transition-colors hover:text-maroon-600 focus:outline-none focus-visible:text-maroon-600"
+                >
+                  {item.label}
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-gold transition-transform duration-300 group-hover:scale-x-100"
+                  />
+                </Link>
+              ))}
+            </nav>
+
+            {/* Right actions */}
+            <div className="flex items-center gap-1.5 md:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search jewellery"
+                className="flex h-10 w-10 items-center justify-center text-charcoal/70 transition-colors hover:text-maroon-600"
+              >
+                <Search className="h-[19px] w-[19px]" strokeWidth={1.7} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open menu"
+                aria-expanded={menuOpen}
+                className="flex h-10 w-10 items-center justify-center text-charcoal transition-colors hover:text-maroon-600 xl:hidden"
+              >
+                <Menu className="h-6 w-6" strokeWidth={1.6} />
+              </button>
+            </div>
+          </div>
+        </header>
+      </div>
 
       {/* Mobile drawer */}
       <AnimatePresence>

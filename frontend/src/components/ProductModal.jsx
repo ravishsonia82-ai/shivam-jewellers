@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Phone, X } from 'lucide-react'
 import { useSiteData } from '../context/SiteDataContext'
@@ -9,19 +9,47 @@ import WhatsAppIcon from './WhatsAppIcon'
  */
 export default function ProductModal({ product, onClose }) {
   const { site, waLink, waMessages } = useSiteData()
+
+  // Keep the latest onClose without re-running the scroll lock on every render
+  // (the parent passes a fresh callback each time it re-renders).
+  const closeRef = useRef(onClose)
   useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!product) return
+
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') closeRef.current()
     }
-    if (product) {
-      document.body.style.overflow = 'hidden'
-      window.addEventListener('keydown', onKey)
+
+    // iOS-safe scroll lock: `overflow: hidden` alone still lets the page behind
+    // drift on touch devices, which makes the dialog look like it is moving.
+    const scrollY = window.scrollY
+    const { style } = document.body
+    const previous = {
+      position: style.position,
+      top: style.top,
+      width: style.width,
+      overflow: style.overflow,
     }
+    style.position = 'fixed'
+    style.top = `-${scrollY}px`
+    style.width = '100%'
+    style.overflow = 'hidden'
+
+    window.addEventListener('keydown', onKey)
+
     return () => {
-      document.body.style.overflow = ''
+      style.position = previous.position
+      style.top = previous.top
+      style.width = previous.width
+      style.overflow = previous.overflow
+      window.scrollTo(0, scrollY)
       window.removeEventListener('keydown', onKey)
     }
-  }, [product, onClose])
+  }, [product])
 
   return (
     <AnimatePresence>
@@ -30,20 +58,20 @@ export default function ProductModal({ product, onClose }) {
           role="dialog"
           aria-modal="true"
           aria-label={product.name}
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4 md:p-8"
+          className="fixed inset-0 z-[80] flex items-center justify-center overscroll-none p-4 md:p-8"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
         >
           <div
-            className="absolute inset-0 bg-maroon-950/70 backdrop-blur-sm"
+            className="absolute inset-0 touch-none bg-maroon-950/70 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden="true"
           />
 
           <motion.div
-            className="relative grid max-h-[92vh] w-full max-w-3xl grid-cols-1 overflow-y-auto bg-ivory shadow-card md:grid-cols-2"
+            className="relative grid max-h-[92vh] w-full max-w-3xl grid-cols-1 touch-pan-y select-none overflow-y-auto overscroll-contain bg-ivory shadow-card md:grid-cols-2"
             initial={{ opacity: 0, y: 34, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 22, scale: 0.98 }}
@@ -62,6 +90,7 @@ export default function ProductModal({ product, onClose }) {
               <img
                 src={product.image}
                 alt={product.alt}
+                draggable={false}
                 className="absolute inset-0 h-full w-full object-cover"
               />
             </div>
@@ -82,19 +111,24 @@ export default function ProductModal({ product, onClose }) {
                 availability are shared personally on enquiry.
               </p>
 
-              <div className="mt-auto flex flex-col gap-3 pt-8 sm:flex-row">
+              <div className="mt-auto flex items-center gap-3 pt-8">
                 <a
                   href={waLink(waMessages.collection(product.name))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-whatsapp flex-1"
+                  aria-label={`Enquire about ${product.name} on WhatsApp`}
+                  title="Enquire on WhatsApp"
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-whatsapp text-white shadow-soft transition-colors hover:bg-whatsappDark"
                 >
-                  <WhatsAppIcon className="h-[18px] w-[18px]" />
-                  Enquire on WhatsApp
+                  <WhatsAppIcon className="h-6 w-6" />
                 </a>
-                <a href={`tel:${site.phoneHref}`} className="btn-outline-maroon flex-1">
-                  <Phone className="h-4 w-4" strokeWidth={1.7} />
-                  Call Showroom
+                <a
+                  href={`tel:${site.phoneHref}`}
+                  aria-label={`Call showroom on ${site.phoneDisplay}`}
+                  title="Call showroom"
+                  className="flex h-12 w-12 items-center justify-center rounded-full border border-maroon-600/40 text-maroon-600 transition-colors hover:bg-maroon-600 hover:text-ivory"
+                >
+                  <Phone className="h-5 w-5" strokeWidth={1.8} />
                 </a>
               </div>
             </div>

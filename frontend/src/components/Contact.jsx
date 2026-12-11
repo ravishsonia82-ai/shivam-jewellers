@@ -1,18 +1,17 @@
 import { useState } from 'react'
-import { Clock, ExternalLink, MapPin, Phone, Send } from 'lucide-react'
+import { MessageCircle, MessageSquare, Phone, Send } from 'lucide-react'
 import { useSiteData } from '../context/SiteDataContext'
 import SectionHeading from './SectionHeading'
 import Reveal from './Reveal'
-import WhatsAppIcon from './WhatsAppIcon'
 
 const INTERESTS = ['Gold Jewellery', 'Diamond Jewellery', 'Bridal Jewellery', 'Other Enquiry']
 
 /**
- * "Visit Shivam Jewellers" – showroom details, enquiry form (opens WhatsApp)
- * and a Google Maps embed. All business details are placeholders from siteConfig.
+ * "Visit Shivam Jewellers" – centred enquiry form (opens WhatsApp).
+ * Showroom details live in the footer.
  */
 export default function Contact() {
-  const { site, waLink, waMessages } = useSiteData()
+  const { waLink, waMessages } = useSiteData()
   const [form, setForm] = useState({ name: '', phone: '', interest: INTERESTS[0], message: '' })
   const [errors, setErrors] = useState({})
 
@@ -43,11 +42,30 @@ export default function Contact() {
     <section
       id="contact"
       aria-label="Contact and showroom details"
-      className="scroll-mt-24 bg-ivory py-24 md:py-28"
+      className="relative scroll-mt-28 overflow-hidden bg-ivory pt-12 pb-24 md:pt-14 md:pb-28"
     >
-      <div className="mx-auto max-w-7xl px-5 md:px-8">
+      {/* Faint gold conversation motifs – chat, call, message, send */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <MessageCircle
+          className="absolute -left-10 top-16 h-52 w-52 -rotate-12 text-gold-dark/[0.09]"
+          strokeWidth={0.6}
+        />
+        <Phone
+          className="absolute -right-8 top-10 h-44 w-44 rotate-12 text-gold-dark/[0.08]"
+          strokeWidth={0.6}
+        />
+        <MessageSquare
+          className="absolute bottom-10 left-6 h-40 w-40 text-gold-dark/[0.08]"
+          strokeWidth={0.6}
+        />
+        <Send
+          className="absolute -bottom-6 right-10 h-40 w-40 -rotate-12 text-gold-dark/[0.09]"
+          strokeWidth={0.6}
+        />
+      </div>
+
+      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
         <SectionHeading
-          kicker="Find Us"
           title={
             <>
               Visit <em className="italic text-maroon-600">Shivam Jewellers</em>
@@ -56,90 +74,13 @@ export default function Contact() {
           description="We would love to welcome you — browse at your leisure, ask every question, and take your time choosing the piece that feels right."
         />
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-5">
-          {/* Showroom details card */}
-          <Reveal className="lg:col-span-2">
-            <div className="flex h-full flex-col bg-maroon-600 p-8 md:p-10">
-              <p className="kicker !text-gold-light">
-                <span className="h-px w-8 bg-gold/70" aria-hidden="true" />
-                Showroom Details
-              </p>
-
-              <ul className="mt-9 space-y-8">
-                <li className="flex gap-4">
-                  <MapPin className="mt-1 h-5 w-5 shrink-0 text-gold" strokeWidth={1.5} />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-widest2 text-gold-light/80">
-                      Address
-                    </p>
-                    <p className="mt-2 text-[15px] leading-relaxed text-ivory/90">
-                      {site.addressLines[0]}
-                      <br />
-                      {site.addressLines[1]}
-                    </p>
-                  </div>
-                </li>
-                <li className="flex gap-4">
-                  <Phone className="mt-1 h-5 w-5 shrink-0 text-gold" strokeWidth={1.5} />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-widest2 text-gold-light/80">
-                      Call Us
-                    </p>
-                    <a
-                      href={`tel:${site.phoneHref}`}
-                      className="mt-2 block text-[15px] text-ivory/90 transition-colors hover:text-gold"
-                    >
-                      {site.phoneDisplay}
-                    </a>
-                  </div>
-                </li>
-                <li className="flex gap-4">
-                  <Clock className="mt-1 h-5 w-5 shrink-0 text-gold" strokeWidth={1.5} />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-widest2 text-gold-light/80">
-                      Opening Hours
-                    </p>
-                    <ul className="mt-2 space-y-1.5 text-[15px] text-ivory/90">
-                      {site.hours.map((h) => (
-                        <li key={h.days} className="flex flex-wrap gap-x-2">
-                          <span>{h.days}:</span>
-                          <span className="text-gold-light">{h.time}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </li>
-              </ul>
-
-              <div className="mt-auto space-y-4 pt-10">
-                <a
-                  href={waLink(waMessages.general)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-whatsapp w-full"
-                >
-                  <WhatsAppIcon className="h-[18px] w-[18px]" />
-                  Chat on WhatsApp
-                </a>
-                <a
-                  href={site.mapsDirectionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-[12px] font-medium uppercase tracking-widest2 text-gold-light transition-colors hover:text-gold"
-                >
-                  <ExternalLink className="h-4 w-4" strokeWidth={1.7} />
-                  Get Directions
-                </a>
-              </div>
-            </div>
-          </Reveal>
-
+        <div className="mx-auto mt-14 max-w-3xl">
           {/* Enquiry form */}
-          <Reveal delay={0.1} className="lg:col-span-3">
+          <Reveal delay={0.1}>
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="flex h-full flex-col border border-[#E3D9C6] bg-ivory p-8 shadow-soft md:p-10"
+              className="flex flex-col border border-[#E3D9C6] bg-ivory p-8 shadow-soft md:p-10"
             >
               <h3 className="font-serif text-2xl text-charcoal">Send an Enquiry</h3>
               <p className="mt-2 text-sm text-charcoal/60">
@@ -208,7 +149,7 @@ export default function Contact() {
               <div className="mt-auto pt-8">
                 <button type="submit" className="btn-maroon w-full sm:w-auto">
                   <Send className="h-4 w-4" strokeWidth={1.7} />
-                  Send Enquiry on WhatsApp
+                  Enquiry
                 </button>
                 <p className="mt-4 text-xs leading-relaxed text-charcoal/50">
                   Submitting opens WhatsApp with your message pre-filled — nothing is

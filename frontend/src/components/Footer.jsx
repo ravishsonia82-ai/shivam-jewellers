@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
-import { Gem, Lock } from 'lucide-react'
+import { Diamond, Gem, Lock, Sparkles } from 'lucide-react'
 import { useSiteData } from '../context/SiteDataContext'
 import { navItemPath, categoryPath } from '../lib/routes'
+import { logoSrc } from '../lib/cloudinary'
 import WhatsAppIcon from './WhatsAppIcon'
 
 /** Filled Instagram brand glyph. */
@@ -31,15 +32,42 @@ export default function Footer() {
   const quickLinks = navItems.filter((n) => n.kind === 'section')
 
   return (
-    <footer className="bg-maroon-900 text-ivory/70" aria-label="Footer">
-      <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
+    <footer
+      className="relative overflow-hidden bg-maroon-900 text-ivory/70"
+      aria-label="Footer"
+    >
+      {/* Faint gold jewellery motifs in the background */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <Gem
+          className="absolute -left-14 -top-14 h-64 w-64 rotate-12 text-gold/[0.07]"
+          strokeWidth={0.6}
+        />
+        <Diamond
+          className="absolute -bottom-16 right-4 h-64 w-64 -rotate-12 text-gold/[0.06]"
+          strokeWidth={0.6}
+        />
+        <Sparkles
+          className="absolute left-1/3 top-6 h-24 w-24 text-gold/[0.08]"
+          strokeWidth={0.8}
+        />
+        <Gem
+          className="absolute bottom-10 left-[46%] h-28 w-28 text-gold/[0.05]"
+          strokeWidth={0.7}
+        />
+        <Sparkles
+          className="absolute right-[26%] top-1/2 h-16 w-16 text-gold/[0.08]"
+          strokeWidth={0.8}
+        />
+      </div>
+
+      <div className="relative mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
         <div className="grid gap-x-4 gap-y-10 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1.1fr_1.15fr]">
           {/* Brand */}
           <div>
             <Link to="/" className="flex items-center gap-3" aria-label="Home">
               {site.logoUrl ? (
                 <img
-                  src={site.logoUrl}
+                  src={logoSrc(site.logoUrl)}
                   alt={site.businessName}
                   className="h-11 w-auto max-w-[200px] object-contain"
                 />
@@ -96,45 +124,58 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Quick links */}
-          <nav aria-label="Footer quick links">
-            <h4 className="text-[11px] font-medium uppercase tracking-widest2 text-gold">
-              Quick Links
-            </h4>
-            <span aria-hidden="true" className="mt-4 block h-px w-8 bg-gold/40" />
-            <ul className="mt-5 space-y-3 text-sm">
-              {quickLinks.map((l) => (
-                <li key={l.label}>
+          {/* Quick links + collections – side by side on mobile, separate
+              grid items from md upwards */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:contents">
+            {/* Quick links */}
+            <nav aria-label="Footer quick links">
+              <h4 className="text-[11px] font-medium uppercase tracking-widest2 text-gold">
+                Quick Links
+              </h4>
+              <span aria-hidden="true" className="mt-4 block h-px w-8 bg-gold/40" />
+              <ul className="mt-5 space-y-3 text-sm">
+                {quickLinks.map((l) => (
+                  <li key={l.label}>
+                    <Link
+                      to={navItemPath(l)}
+                      className="transition-colors hover:text-gold"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
                   <Link
-                    to={navItemPath(l)}
-                    className="transition-colors hover:text-gold"
+                    to="/admin"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-gold"
                   >
-                    {l.label}
+                    <Lock className="h-3 w-3" strokeWidth={1.6} />
+                    Admin
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </nav>
+              </ul>
+            </nav>
 
-          {/* Collections */}
-          <nav aria-label="Footer collections">
-            <h4 className="text-[11px] font-medium uppercase tracking-widest2 text-gold">
-              Our Collections
-            </h4>
-            <span aria-hidden="true" className="mt-4 block h-px w-8 bg-gold/40" />
-            <ul className="mt-5 space-y-3 text-sm">
-              {collections.map((c) => (
-                <li key={c.name}>
-                  <Link
-                    to={categoryPath(c.category)}
-                    className="transition-colors hover:text-gold"
-                  >
-                    {c.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+            {/* Collections */}
+            <nav aria-label="Footer collections">
+              <h4 className="text-[11px] font-medium uppercase tracking-widest2 text-gold">
+                Our Collections
+              </h4>
+              <span aria-hidden="true" className="mt-4 block h-px w-8 bg-gold/40" />
+              <ul className="mt-5 space-y-3 text-sm">
+                {collections.map((c) => (
+                  <li key={c.name}>
+                    <Link
+                      to={categoryPath(c.category)}
+                      className="transition-colors hover:text-gold"
+                    >
+                      {c.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
 
           {/* Contact */}
           <div>
@@ -181,17 +222,20 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-gold/15">
+      <div className="relative border-t border-gold/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-6 text-center text-xs text-ivory/45 md:flex-row md:px-8 md:text-left">
           <p>© {year} Shivam Jewellers, Jind. All rights reserved.</p>
-          <p className="tracking-widest2">Fine Gold · Diamond · Bridal — Jind, Haryana</p>
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-1.5 text-ivory/45 transition-colors hover:text-gold"
-          >
-            <Lock className="h-3 w-3" strokeWidth={1.6} />
-            Admin
-          </Link>
+          <p className="tracking-widest2">
+            Design by{' '}
+            <a
+              href="https://nexabey.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-gold transition-colors hover:text-gold-light"
+            >
+              Nexabey Technology
+            </a>
+          </p>
         </div>
       </div>
     </footer>

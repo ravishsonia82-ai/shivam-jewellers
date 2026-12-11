@@ -17,7 +17,7 @@ export default function CategoryPage() {
   const items = category ? products.filter((p) => p.category === category) : []
 
   return (
-    <section className="scroll-mt-24 bg-beige/60 py-20 md:py-24">
+    <section className="scroll-mt-28 bg-beige/60 py-20 md:py-24">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <h2 className="text-center font-serif text-3xl font-semibold text-maroon-600 md:text-[2.6rem] md:leading-[1.15]">
           {category || 'Collection'}

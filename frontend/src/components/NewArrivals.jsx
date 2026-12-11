@@ -14,7 +14,7 @@ export default function NewArrivals() {
   if (arrivals.length === 0) return null
 
   return (
-    <section className="bg-ivory py-24 md:py-28">
+    <section className="bg-ivory pt-12 pb-14 md:pt-14 md:pb-16">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <SectionHeading
           kicker="Just In"

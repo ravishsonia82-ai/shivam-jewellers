@@ -35,3 +35,29 @@ export async function uploadImage(file, folder = 'shivam-jewellers') {
   const data = await res.json()
   return data.secure_url
 }
+
+/**
+ * Uploaded logos are often JPGs with a flat white background, which renders as
+ * a white box on the ivory header and the maroon footer. Cloudinary can key out
+ * pure white on delivery, so ask it for a transparent PNG instead of the JPG.
+ *
+ * Only Cloudinary image URLs that are not already transparent are rewritten;
+ * everything else (local assets, SVGs, PNGs, no logo at all) passes through.
+ */
+const WHITE_KEY = 'e_make_transparent:12,co_white,c_limit,w_320,f_png'
+
+const TRANSPARENT_EXT = /\.(png|svg|gif|webp|avif)$/i
+
+export function logoSrc(url) {
+  if (!url || typeof url !== 'string') return url
+  if (!url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url
+
+  try {
+    const { pathname } = new URL(url)
+    if (TRANSPARENT_EXT.test(pathname)) return url
+  } catch {
+    return url
+  }
+
+  return url.replace('/image/upload/', `/image/upload/${WHITE_KEY}/`)
+}
