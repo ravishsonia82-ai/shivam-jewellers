@@ -1,33 +1,43 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Gem, Menu, Phone, Search, X } from 'lucide-react'
-import { NAV_ITEMS, site, waLink, waMessages } from '../data/siteConfig'
+import { useSiteData } from '../context/SiteDataContext'
+import { useUI } from '../context/UIContext'
+import { navItemPath } from '../lib/routes'
 import WhatsAppIcon from './WhatsAppIcon'
 
-function BrandLockup({ onClick }) {
+function BrandLockup({ logoUrl, businessName }) {
   return (
-    <a
-      href="#home"
-      onClick={onClick}
-      className="group flex items-center gap-3"
-      aria-label="Shivam Jewellers – back to top"
-    >
-      <span className="flex h-10 w-10 items-center justify-center border border-gold/60 text-gold-dark transition-colors group-hover:bg-gold/10">
-        <Gem className="h-[18px] w-[18px]" strokeWidth={1.5} />
-      </span>
-      <span className="flex flex-col leading-none">
-        <span className="font-serif text-[1.45rem] font-semibold tracking-wide text-maroon-600">
-          Shivam
-        </span>
-        <span className="mt-1 text-[0.6rem] font-medium uppercase tracking-widest2 text-gold-dark">
-          Jewellers
-        </span>
-      </span>
-    </a>
+    <Link to="/" className="group flex items-center gap-3" aria-label={`${businessName} – home`}>
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt={businessName}
+          className="h-12 w-auto max-w-[220px] object-contain"
+        />
+      ) : (
+        <>
+          <span className="flex h-12 w-12 items-center justify-center border border-gold/60 text-gold-dark transition-colors group-hover:bg-gold/10">
+            <Gem className="h-5 w-5" strokeWidth={1.5} />
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="font-serif text-[1.65rem] font-semibold tracking-wide text-maroon-600">
+              Shivam
+            </span>
+            <span className="mt-1 text-[0.65rem] font-medium uppercase tracking-widest2 text-gold-dark">
+              Jewellers
+            </span>
+          </span>
+        </>
+      )}
+    </Link>
   )
 }
 
-export default function Navbar({ onNavigate, onCategory, onSearch }) {
+export default function Navbar() {
+  const { navItems, site, waLink, waMessages } = useSiteData()
+  const { setSearchOpen } = useUI()
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -46,12 +56,6 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
     }
   }, [menuOpen])
 
-  const handleItem = (item) => {
-    setMenuOpen(false)
-    if (item.kind === 'category') onCategory(item.target)
-    else onNavigate(item.target)
-  }
-
   return (
     <>
       {/* Top announcement bar */}
@@ -69,16 +73,15 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
             : 'border-transparent bg-ivory'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
-          <BrandLockup onClick={() => setMenuOpen(false)} />
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
+          <BrandLockup logoUrl={site.logoUrl} businessName={site.businessName} />
 
           {/* Desktop navigation */}
           <nav aria-label="Primary" className="hidden items-center gap-7 xl:flex">
-            {NAV_ITEMS.map((item) => (
-              <button
+            {navItems.map((item) => (
+              <Link
                 key={item.label}
-                type="button"
-                onClick={() => handleItem(item)}
+                to={navItemPath(item)}
                 className="group relative py-2 text-[12px] font-medium uppercase tracking-[0.14em] text-charcoal/75 transition-colors hover:text-maroon-600 focus:outline-none focus-visible:text-maroon-600"
               >
                 {item.label}
@@ -86,7 +89,7 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
                   aria-hidden="true"
                   className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-gold transition-transform duration-300 group-hover:scale-x-100"
                 />
-              </button>
+              </Link>
             ))}
           </nav>
 
@@ -94,7 +97,7 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
           <div className="flex items-center gap-1.5 md:gap-2.5">
             <button
               type="button"
-              onClick={onSearch}
+              onClick={() => setSearchOpen(true)}
               aria-label="Search jewellery"
               className="flex h-10 w-10 items-center justify-center text-charcoal/70 transition-colors hover:text-maroon-600"
             >
@@ -169,11 +172,11 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
 
               <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-6 py-6">
                 <ul className="flex flex-col">
-                  {NAV_ITEMS.map((item, i) => (
+                  {navItems.map((item, i) => (
                     <li key={item.label}>
-                      <button
-                        type="button"
-                        onClick={() => handleItem(item)}
+                      <Link
+                        to={navItemPath(item)}
+                        onClick={() => setMenuOpen(false)}
                         className="group flex w-full items-baseline gap-4 border-b border-[#EAE2D2] py-4 text-left"
                       >
                         <span className="text-[11px] font-medium tracking-widest text-gold-dark">
@@ -182,7 +185,7 @@ export default function Navbar({ onNavigate, onCategory, onSearch }) {
                         <span className="font-serif text-[1.35rem] text-charcoal transition-colors group-hover:text-maroon-600">
                           {item.label}
                         </span>
-                      </button>
+                      </Link>
                     </li>
                   ))}
                 </ul>

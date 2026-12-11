@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Clock, ExternalLink, MapPin, Phone, Send } from 'lucide-react'
-import { site, waLink, waMessages } from '../data/siteConfig'
+import { useSiteData } from '../context/SiteDataContext'
 import SectionHeading from './SectionHeading'
 import Reveal from './Reveal'
 import WhatsAppIcon from './WhatsAppIcon'
@@ -12,6 +12,7 @@ const INTERESTS = ['Gold Jewellery', 'Diamond Jewellery', 'Bridal Jewellery', 'O
  * and a Google Maps embed. All business details are placeholders from siteConfig.
  */
 export default function Contact() {
+  const { site, waLink, waMessages } = useSiteData()
   const [form, setForm] = useState({ name: '', phone: '', interest: INTERESTS[0], message: '' })
   const [errors, setErrors] = useState({})
 
@@ -218,23 +219,6 @@ export default function Contact() {
           </Reveal>
         </div>
 
-        {/* Map embed */}
-        <Reveal delay={0.12} className="mt-6">
-          <div className="border border-[#E3D9C6]">
-            <iframe
-              title="Map – Shivam Jewellers, Jind, Haryana"
-              src={site.mapsEmbedUrl}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="h-[320px] w-full md:h-[380px]"
-              allowFullScreen
-            />
-          </div>
-          <p className="mt-3 text-center text-xs italic text-charcoal/50">
-            Address, phone number, opening hours and map location shown are placeholders —
-            update them in one place: src/data/siteConfig.js
-          </p>
-        </Reveal>
       </div>
     </section>
   )

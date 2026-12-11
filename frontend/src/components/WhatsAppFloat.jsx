@@ -1,10 +1,11 @@
-import { waLink, waMessages } from '../data/siteConfig'
+import { useSiteData } from '../context/SiteDataContext'
 import WhatsAppIcon from './WhatsAppIcon'
 
 /**
  * Fixed WhatsApp enquiry button – always reachable on every screen size.
  */
 export default function WhatsAppFloat() {
+  const { waLink, waMessages } = useSiteData()
   return (
     <a
       href={waLink(waMessages.general)}

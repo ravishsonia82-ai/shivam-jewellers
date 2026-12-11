@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Gem, LogOut, ExternalLink, Loader2 } from 'lucide-react'
+import { api, clearPassword, setPassword } from '../lib/api'
+import {
+  getAdminUser,
+  setAdminUser,
+  clearAdminUser,
+  signInAdmin,
+  signOutAdmin,
+} from '../lib/firebase'
+import { useSiteData } from '../context/SiteDataContext'
+import Login from './Login'
+import CollectionEditor from './CollectionEditor'
+import FeatureImagesEditor from './FeatureImagesEditor'
+import SiteSettingsEditor from './SiteSettingsEditor'
+import { StringListEditor } from './Field'
+import {
+  SIDEBAR,
+  PRODUCT_FIELDS,
+  COLLECTION_FIELDS,
+  NAV_ITEM_FIELDS,
+} from './sections'
+
+const SECTION_META = {
+  products: { title: 'Products', description: 'Featured jewellery shown in the "Timeless Pieces" grid.' },
+  collections: { title: 'Collections', description: 'The "Shop by Category" category cards.' },
+  gallery: { title: 'Gallery & Images', description: 'Hero imagery used on the homepage.' },
+  settings: { title: 'Site Settings', description: 'Business details, navigation and filter categories.' },
+}
+
+const BACKEND_ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123'
+
+export default function AdminApp() {
+  const { refresh } = useSiteData()
+  const navigate = useNavigate()
+  const [authed, setAuthed] = useState(() => Boolean(getAdminUser()))
+  const [content, setContent] = useState(null)
+  const [active, setActive] = useState('products')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api.getContent()
+      setContent(data)
+      setError('')
+    } catch (e) {
+      setError(e.message || 'Failed to load content')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authed) load()
+  }, [authed, load])
+
+  const notify = (msg) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 2500)
+  }
+
+  const run = async (fn, successMsg) => {
+    setBusy(true)
+    setError('')
+    try {
+      await fn()
+      await load()
+      refresh()
+      notify(successMsg)
+    } catch (e) {
+      setError(e.message || 'Something went wrong')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleLogin = async (email, password) => {
+    const cred = await signInAdmin(email, password)
+    setAdminUser(cred.user)
+    setPassword(BACKEND_ADMIN_PASSWORD)
+    setAuthed(true)
+  }
+
+  const handleLogout = () => {
+    signOutAdmin().catch(() => {})
+    clearAdminUser()
+    clearPassword()
+    setAuthed(false)
+    setContent(null)
+    setActive('products')
+  }
+
+  if (!authed) return <Login onLogin={handleLogin} />
+
+  if (!content) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ivory text-charcoal/60">
+        {error ? (
+          <div className="text-center">
+            <p className="text-sm text-maroon-600">{error}</p>
+            <button type="button" onClick={load} className="mt-3 text-xs uppercase tracking-widest2 text-gold-dark underline">
+              Retry
+            </button>
+          </div>
+        ) : (
+          <span className="flex items-center gap-2 text-sm uppercase tracking-widest2">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const addItem = (section) => (data) => run(() => api.addItem(section, data), 'Item added')
+  const updateItem = (section) => (id, data) =>
+    run(() => api.updateItem(section, id, data), 'Changes saved')
+  const deleteItem = (section) => (id) => run(() => api.deleteItem(section, id), 'Item deleted')
+  const updateSection = (section) => (data) =>
+    run(() => api.updateSection(section, data), 'Changes saved')
+
+  return (
+    <div className="flex min-h-screen bg-beige/50 text-charcoal">
+      {/* Sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-gold/25 bg-maroon-900 text-ivory/80 md:flex">
+        <div className="flex items-center gap-3 border-b border-gold/20 px-5 py-5">
+          <span className="flex h-9 w-9 items-center justify-center border border-gold/60 text-gold">
+            <Gem className="h-4 w-4" strokeWidth={1.5} />
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="font-serif text-base text-ivory">Shivam</span>
+            <span className="mt-1 text-[0.55rem] uppercase tracking-widest2 text-gold">Admin</span>
+          </span>
+        </div>
+
+        <nav className="flex-1 px-3 py-5">
+          {SIDEBAR.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setActive(s.key)}
+              className={`mb-1 flex w-full items-center px-3 py-2.5 text-left text-[12px] font-medium uppercase tracking-[0.14em] transition-colors ${
+                active === s.key
+                  ? 'bg-gold text-maroon-900'
+                  : 'text-ivory/70 hover:bg-maroon-800 hover:text-ivory'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="border-t border-gold/20 px-3 py-4">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2 px-3 py-2.5 text-[12px] font-medium uppercase tracking-[0.14em] text-ivory/70 transition-colors hover:text-gold"
+          >
+            <ExternalLink className="h-4 w-4" strokeWidth={1.7} />
+            View Site
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[12px] font-medium uppercase tracking-[0.14em] text-ivory/70 transition-colors hover:text-gold"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.7} />
+            Logout
+          </button>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile top bar */}
+        <header className="flex items-center justify-between border-b border-gold/25 bg-ivory px-4 py-3 md:hidden">
+          <span className="font-serif text-lg text-maroon-600">Admin</span>
+          <div className="flex items-center gap-1">
+            <select
+              value={active}
+              onChange={(e) => setActive(e.target.value)}
+              className="border border-[#D9CFBC] bg-white px-3 py-2 text-sm text-charcoal focus:border-gold focus:outline-none"
+            >
+              {SIDEBAR.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={() => navigate('/')} className="flex h-9 w-9 items-center justify-center text-charcoal/70 hover:text-maroon-600" aria-label="View site">
+              <ExternalLink className="h-4 w-4" strokeWidth={1.7} />
+            </button>
+            <button type="button" onClick={handleLogout} className="flex h-9 w-9 items-center justify-center text-charcoal/70 hover:text-maroon-600" aria-label="Logout">
+              <LogOut className="h-4 w-4" strokeWidth={1.7} />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 md:p-8">
+          <div className="mb-6">
+            <h2 className="font-serif text-2xl text-charcoal md:text-3xl">{SECTION_META[active].title}</h2>
+            <p className="mt-1.5 text-sm text-charcoal/60">{SECTION_META[active].description}</p>
+          </div>
+
+          {error && (
+            <div className="mb-5 border border-maroon-600/30 bg-maroon-50 px-4 py-3 text-sm text-maroon-700">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-6">
+            {active === 'products' && (
+              <CollectionEditor
+                title="Products"
+                description="Add, edit or remove featured jewellery pieces."
+                items={content.products || []}
+                fields={PRODUCT_FIELDS}
+                onAdd={addItem('products')}
+                onUpdate={updateItem('products')}
+                onDelete={deleteItem('products')}
+                busy={busy}
+              />
+            )}
+
+            {active === 'collections' && (
+              <CollectionEditor
+                title="Collections"
+                description="Collection category cards and their layout."
+                items={content.collections || []}
+                fields={COLLECTION_FIELDS}
+                onAdd={addItem('collections')}
+                onUpdate={updateItem('collections')}
+                onDelete={deleteItem('collections')}
+                busy={busy}
+              />
+            )}
+
+            {active === 'gallery' && (
+              <FeatureImagesEditor
+                value={content.featureImages || {}}
+                onChange={updateSection('featureImages')}
+                busy={busy}
+              />
+            )}
+
+            {active === 'settings' && (
+              <>
+                <SiteSettingsEditor
+                  value={content.site || {}}
+                  onChange={updateSection('site')}
+                  busy={busy}
+                />
+                <CollectionEditor
+                  title="Navigation"
+                  description="Primary menu links (section anchors and category filters)."
+                  items={content.navItems || []}
+                  fields={NAV_ITEM_FIELDS}
+                  onAdd={addItem('navItems')}
+                  onUpdate={updateItem('navItems')}
+                  onDelete={deleteItem('navItems')}
+                  busy={busy}
+                />
+                <StringListEditor
+                  title="Filter Categories"
+                  description="One category per line. Keep 'All' as the first entry."
+                  items={content.filterCategories || []}
+                  onChange={updateSection('filterCategories')}
+                  busy={busy}
+                />
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-maroon-600 px-5 py-3 text-sm font-medium uppercase tracking-[0.14em] text-ivory shadow-card">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

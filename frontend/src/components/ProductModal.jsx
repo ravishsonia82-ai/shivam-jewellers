@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Phone, X } from 'lucide-react'
-import { site, waLink, waMessages } from '../data/siteConfig'
+import { useSiteData } from '../context/SiteDataContext'
 import WhatsAppIcon from './WhatsAppIcon'
 
 /**
  * Product detail dialog – sample piece information + enquiry actions.
  */
 export default function ProductModal({ product, onClose }) {
+  const { site, waLink, waMessages } = useSiteData()
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose()

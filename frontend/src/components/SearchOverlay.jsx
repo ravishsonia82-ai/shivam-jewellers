@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Search, X } from 'lucide-react'
-import { products } from '../data/products'
-import { collections } from '../data/collections'
+import { useSiteData } from '../context/SiteDataContext'
+import { categoryPath } from '../lib/routes'
 
 /**
  * Full-screen jewellery search overlay.
  * Live-searches sample products and collections; selecting a result either
- * opens the product detail dialog or jumps to that collection.
+ * opens the product detail dialog or navigates to that collection.
  */
-export default function SearchOverlay({ open, onClose, onOpenProduct, onCategory }) {
+export default function SearchOverlay({ open, onClose, onOpenProduct }) {
+  const { products, collections } = useSiteData()
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const inputRef = useRef(null)
 
@@ -118,7 +121,7 @@ export default function SearchOverlay({ open, onClose, onOpenProduct, onCategory
                       type="button"
                       onClick={() => {
                         onClose()
-                        onCategory(c.category)
+                        navigate(categoryPath(c.category))
                       }}
                       className="group flex items-center gap-2 border border-gold/40 px-4 py-2.5 text-[13px] text-charcoal/80 transition-all hover:border-gold hover:bg-gold/10 hover:text-maroon-600"
                     >

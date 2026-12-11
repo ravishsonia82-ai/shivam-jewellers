@@ -1,82 +1,75 @@
+import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { collections } from '../data/collections'
-import SectionHeading from './SectionHeading'
+import { useSiteData } from '../context/SiteDataContext'
+import { categoryPath } from '../lib/routes'
 import Reveal from './Reveal'
 
 /**
- * "Shop By Collection" – asymmetric editorial grid of category cards.
- * Every card filters the featured collection and scrolls to it.
+ * "Shop by Category" – circular collection cards that link to each
+ * category's product page.
  */
-export default function Collections({ onCategory }) {
+export default function Collections() {
+  const { collections } = useSiteData()
+  const visible = collections.slice(0, 5)
+
   return (
     <section
       id="collections"
-      aria-label="Shop by collection"
-      className="scroll-mt-24 bg-ivory py-24 md:py-28"
+      aria-label="Shop by category"
+      className="scroll-mt-24 bg-ivory pt-6 pb-0 md:pt-8 md:pb-0"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <SectionHeading
-          kicker="Shop by Collection"
-          title={
-            <>
-              Curated for Every <em className="italic text-maroon-600">Celebration</em>
-            </>
-          }
-          description="Six worlds of fine jewellery — from feather-light diamonds to heirloom gold — each waiting to be discovered."
-        />
+        <Reveal className="flex flex-col items-center text-center">
+          <h2 className="font-serif text-3xl font-semibold text-maroon-600 md:text-[2.6rem] md:leading-[1.15]">
+            Shop by Category
+          </h2>
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-charcoal/65">
+            Six worlds of fine jewellery — from feather-light diamonds to heirloom gold — each
+            waiting to be discovered.
+          </p>
+        </Reveal>
 
-        <div className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
-          {collections.map((c, i) => (
-            <Reveal
-              key={c.name}
-              delay={(i % 3) * 0.08}
-              className={`relative md:col-span-1 ${c.span}`}
-            >
-              <article
-                role="button"
-                tabIndex={0}
+        <div className="mt-12 flex flex-wrap items-start justify-center gap-5 sm:gap-8">
+          {visible.map((c, i) => (
+            <Reveal key={c.name} delay={i * 0.08} className={`flex w-28 flex-col items-center text-center sm:w-32 ${i === 4 ? 'hidden sm:flex' : ''}`}>
+              <Link
+                to={categoryPath(c.category)}
                 aria-label={`Explore ${c.name} collection`}
-                onClick={() => onCategory(c.category)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onCategory(c.category)
-                }}
-                className={`group relative block w-full cursor-pointer overflow-hidden ${c.height}`}
+                className="group relative block w-full"
               >
-                <img
-                  src={c.image}
-                  alt={c.alt}
-                  loading={i < 2 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1100ms] ease-out group-hover:scale-[1.06]"
-                />
-                {/* legibility scrim */}
-                <div
+                {/* champagne ring on hover */}
+                <span
                   aria-hidden="true"
-                  className="absolute inset-0 bg-[linear-gradient(to_top,rgba(21,5,10,0.88)_0%,rgba(21,5,10,0.35)_38%,rgba(21,5,10,0)_65%)]"
+                  className="absolute -inset-2 rounded-full ring-1 ring-gold/0 transition-all duration-500 group-hover:ring-gold/50"
                 />
-                {/* champagne hover frame */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-gold/0 transition-all duration-500 group-hover:ring-gold/60"
-                />
+                <span className="relative block overflow-hidden rounded-full ring-1 ring-gold/30">
+                  <img
+                    src={c.image}
+                    alt={c.alt}
+                    loading={i < 3 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="aspect-square w-full object-cover transition-transform duration-[1100ms] ease-out group-hover:scale-[1.08]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[linear-gradient(to_top,rgba(21,5,10,0.45)_0%,rgba(21,5,10,0)_45%)]"
+                  />
+                </span>
 
-                <div className="absolute inset-x-0 bottom-0 p-6 md:p-8">
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-[11px] font-medium tracking-widest text-gold">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <h3 className="font-serif text-2xl text-ivory md:text-[1.7rem]">{c.name}</h3>
-                  </div>
-                  <p className="mt-1.5 hidden text-sm text-ivory/70 md:block">{c.description}</p>
-                  <span className="mt-4 inline-flex items-center gap-2.5 border-b border-gold/70 pb-1 text-[11px] font-medium uppercase tracking-widest2 text-gold-light transition-colors group-hover:text-gold">
-                    Explore Collection
+                {/* hover arrow */}
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ivory/0 text-ivory opacity-0 transition-all duration-500 group-hover:bg-ivory/90 group-hover:opacity-100">
                     <ArrowRight
-                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1.5"
+                      className="h-5 w-5 text-maroon-600 transition-transform duration-300 group-hover:translate-x-0.5"
                       strokeWidth={1.8}
                     />
                   </span>
-                </div>
-              </article>
+                </span>
+              </Link>
+
+              <h3 className="mt-3 whitespace-nowrap font-serif text-[12px] text-charcoal md:text-[14px]">
+                {c.name}
+              </h3>
             </Reveal>
           ))}
         </div>

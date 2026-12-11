@@ -1,47 +1,62 @@
 import { ArrowRight } from 'lucide-react'
-import { waLink, waMessages } from '../data/siteConfig'
-import WhatsAppIcon from './WhatsAppIcon'
+import { useSiteData } from '../context/SiteDataContext'
 
 /**
- * Premium product card – sample piece with detail + WhatsApp enquiry actions.
- * No prices, weights, purity or availability claims are shown.
+ * Premium product card – deep "coffee" maroon editorial style with champagne-gold
+ * ornamentation. No prices, weights or purity claims are shown.
  */
 export default function ProductCard({ product, onOpen }) {
+  const { waLink, waMessages } = useSiteData()
   return (
-    <article className="group flex h-full flex-col border border-[#E3D9C6] bg-ivory transition-all duration-300 hover:-translate-y-1 hover:border-gold/60 hover:shadow-card">
+    <article className="group relative flex h-full flex-col rounded-[20px] border border-gold-deep/60 bg-gradient-to-b from-maroon-500 via-maroon-600 to-maroon-800 p-2.5 shadow-card transition-all duration-500 hover:-translate-y-2 hover:border-gold-dark hover:shadow-[0_24px_60px_-24px_rgba(138,107,49,0.45)]">
+      {/* Ornamental inner frame */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-2.5 rounded-[14px] border border-gold-deep/50"
+      />
+
+      {/* Product photograph */}
       <button
         type="button"
         onClick={() => onOpen(product)}
         aria-label={`View details of ${product.name}`}
-        className="relative block overflow-hidden text-left"
+        className="relative block overflow-hidden rounded-[12px] text-left"
       >
-        <span className="block aspect-[4/5] overflow-hidden bg-beige">
+        <span className="block aspect-[4/5] overflow-hidden bg-maroon-900">
           <img
             src={product.image}
             alt={product.alt}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.05]"
+            className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.08]"
           />
+        </span>
+        {/* Category badge */}
+        <span className="absolute left-3 top-3 rounded-full border border-gold-deep/60 bg-maroon-950/70 px-3 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-gold-dark backdrop-blur-sm">
+          {product.category}
         </span>
       </button>
 
-      <div className="flex flex-1 flex-col p-5 md:p-6">
-        <p className="text-[10px] font-medium uppercase tracking-widest2 text-gold-dark">
-          {product.category}
-        </p>
-        <h3 className="mt-2 font-serif text-xl leading-snug text-charcoal">
-          {product.name}
-        </h3>
+      {/* Copy */}
+      <div className="relative flex flex-1 flex-col px-2.5 pb-1.5 pt-4">
+        <h3 className="font-serif text-xl font-medium leading-snug text-gold-light drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">{product.name}</h3>
 
-        <div className="mt-auto flex items-center justify-between border-t border-[#EDE4D5] pt-4">
+        {/* Gold diamond divider */}
+        <div className="mt-3 flex items-center gap-2" aria-hidden="true">
+          <span className="h-px flex-1 bg-gold-deep/70" />
+          <span className="h-1.5 w-1.5 rotate-45 border border-gold-deep" />
+          <span className="h-px flex-1 bg-gold-deep/70" />
+        </div>
+
+        {/* Actions */}
+        <div className="mt-auto flex items-center justify-between pt-3">
           <button
             type="button"
             onClick={() => onOpen(product)}
-            className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-maroon-600 transition-colors hover:text-gold-dark"
+            className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-white transition-colors hover:text-gold-light"
           >
             View Details
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={1.8} />
           </button>
 
           <a
@@ -49,9 +64,9 @@ export default function ProductCard({ product, onOpen }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Enquire about ${product.name} on WhatsApp`}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-whatsapp text-white transition-transform duration-300 hover:scale-105 hover:bg-whatsappDark"
+            className="inline-flex items-center justify-center rounded-full border border-gold-deep/60 bg-green-900 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white shadow-card transition-all duration-300 hover:scale-105 hover:bg-green-800 hover:text-white"
           >
-            <WhatsAppIcon className="h-[17px] w-[17px]" />
+            ENQUIRY
           </a>
         </div>
       </div>

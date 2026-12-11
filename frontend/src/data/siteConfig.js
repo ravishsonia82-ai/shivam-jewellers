@@ -35,6 +35,15 @@ export const site = {
   /* ── Social links [PLACEHOLDERS – add the real profile URLs] ──────────── */
   instagramUrl: '#', // e.g. https://www.instagram.com/shivamjewellers
   facebookUrl: '#', // e.g. https://www.facebook.com/shivamjewellers
+
+  /* ── Logo [OPTIONAL – image URL; falls back to the monogram + name] ──── */
+  logoUrl: '',
+
+  /* ── Hero banner text ────────────────────────────────────────────────── */
+  heroTitle: 'Elegance That Lasts',
+  heroAccent: 'Forever', // rendered in italic gold after the heading
+  heroSubtitle:
+    'Celebrate your beautiful moments with timeless jewellery, exquisite craftsmanship and designs that become a part of your story.',
 }
 
 /** Build a WhatsApp chat link with a pre-filled message. */
@@ -55,7 +64,6 @@ export const waMessages = {
  *  `kind: 'category'` filters the featured collection and scrolls to it. */
 export const NAV_ITEMS = [
   { label: 'Home', target: 'home', kind: 'section' },
-  { label: 'About Us', target: 'about', kind: 'section' },
   { label: 'Collections', target: 'collections', kind: 'section' },
   { label: 'Gold Jewellery', target: 'Gold Jewellery', kind: 'category' },
   { label: 'Diamond Jewellery', target: 'Diamond Jewellery', kind: 'category' },

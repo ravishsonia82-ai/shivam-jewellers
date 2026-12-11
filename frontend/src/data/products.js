@@ -12,6 +12,8 @@ export const products = [
     id: 'emerald-pearl-choker',
     name: 'Emerald & Pearl Choker',
     category: 'Gold Necklaces',
+    trending: true,
+    newArrival: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/383f98315f62.jpg',
     alt: 'Model wearing an emerald and pearl gold choker with jhumkas and maang tikka',
@@ -22,6 +24,8 @@ export const products = [
     id: 'royal-solitaire-ring',
     name: 'Royal Solitaire Ring',
     category: 'Diamond Jewellery',
+    bestSeller: true,
+    newArrival: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/473c632d85e4.jpg',
     alt: 'Gold solitaire diamond ring photographed on a warm blurred background',
@@ -32,6 +36,7 @@ export const products = [
     id: 'heritage-gold-jhumkas',
     name: 'Heritage Gold Jhumkas',
     category: 'Gold Earrings',
+    bestSeller: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/ea31fbe407c8.jpg',
     alt: 'Traditional gold jhumka earrings displayed on a carved wooden box with silk',
@@ -42,6 +47,7 @@ export const products = [
     id: 'classic-gold-kadas',
     name: 'Classic Gold Kadas',
     category: 'Rings & Bangles',
+    bestSeller: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/c689b3e7baba.jpg',
     alt: 'Textured gold bangles arranged on dark slate with dried flowers',
@@ -52,6 +58,7 @@ export const products = [
     id: 'diamond-stud-earrings',
     name: 'Diamond Stud Earrings',
     category: 'Diamond Jewellery',
+    trending: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/91ce3223a289.png',
     alt: 'Gold marquise diamond stud earrings on blush suede',
@@ -62,6 +69,7 @@ export const products = [
     id: 'traditional-mangalsutra',
     name: 'Traditional Gold Mangalsutra',
     category: 'Gold Jewellery',
+    trending: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b7cd0e0746da.jpg',
     alt: 'Gold mangalsutra with black beads laid out on soft fabric',
@@ -72,6 +80,8 @@ export const products = [
     id: 'kundan-bridal-set',
     name: 'Kundan Bridal Choker Set',
     category: 'Bridal Jewellery',
+    bestSeller: true,
+    newArrival: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/821a046d9d0d.jpeg',
     alt: 'Gold kundan pearl bridal choker set with earrings and maang tikka',
@@ -82,6 +92,8 @@ export const products = [
     id: 'polki-haathphool',
     name: 'Polki Haathphool',
     category: 'Rings & Bangles',
+    trending: true,
+    newArrival: true,
     image:
       'https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/49e2600bd0ae.jpg',
     alt: 'Hand wearing polki pearl haathphool hand jewellery',

@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { featureImages } from '../data/gallery'
+import { useSiteData } from '../context/SiteDataContext'
 import SectionHeading from './SectionHeading'
 import Reveal from './Reveal'
 
@@ -8,6 +8,7 @@ import Reveal from './Reveal'
  * No establishment year, certifications, awards or business history are claimed.
  */
 export default function About({ onExploreMore }) {
+  const { featureImages } = useSiteData()
   return (
     <section
       id="about"
