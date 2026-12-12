@@ -25,10 +25,7 @@
     "mapsDirectionsUrl": "https://www.google.com/maps/dir/?api=1&destination=Jind,+Haryana,+India",
     "instagramUrl": "#",
     "facebookUrl": "#",
-    "logoUrl": "",
-    "heroTitle": "Elegance That Lasts",
-    "heroAccent": "Forever",
-    "heroSubtitle": "Celebrate your beautiful moments with timeless jewellery, exquisite craftsmanship and designs that become a part of your story."
+    "logoUrl": ""
   },
   "navItems": [
     {
@@ -213,8 +210,6 @@
   ],
   "featureImages": {
     "hero": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/f4bbb9e78e0b.jpg",
-    "heroAlt": "Indian bride wearing a complete gold bridal set with nath, passa and rani haar",
-    "heroMobile": "",
-    "heroMobileAlt": ""
+    "heroMobile": ""
   }
 }

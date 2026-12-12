@@ -3,12 +3,11 @@ import Collections from '../components/Collections'
 import AllProducts from '../components/AllProducts'
 import BestSellers from '../components/BestSellers'
 import TrendingNow from '../components/TrendingNow'
-import NewArrivals from '../components/NewArrivals'
 import Contact from '../components/Contact'
 
 /**
  * Home – the full landing page (hero, shop by category, all products,
- * best sellers, trending now, new arrivals, contact).
+ * best sellers, trending now, contact).
  */
 export default function HomePage() {
   return (
@@ -18,7 +17,6 @@ export default function HomePage() {
       <AllProducts />
       <BestSellers />
       <TrendingNow />
-      <NewArrivals />
       <Contact />
     </>
   )

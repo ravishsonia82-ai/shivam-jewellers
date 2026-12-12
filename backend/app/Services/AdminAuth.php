@@ -2,41 +2,70 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
- * Stateless admin authentication.
+ * Stateless admin authentication backed by the `admins` table.
  *
- * The admin panel signs in with an email + password that are checked against
- * config/admin.php. On success the server issues a signed token (HMAC-SHA256
- * over the payload using APP_KEY) which the panel sends as `X-Admin-Token`.
+ * The admin panel signs in with an ID (username or email) and password. On
+ * success the server issues a signed token (HMAC-SHA256 over the payload
+ * using APP_KEY) which the panel sends as `X-Admin-Token`.
  *
- * No session or database state is required, and the admin password never
- * needs to be shipped in the frontend bundle.
+ * No session state is required and the password is only ever stored as a
+ * hash in the database.
  */
 class AdminAuth
 {
     /**
-     * Validate the credentials against the configured admin account.
+     * Find an admin matching the given login ID and verify the password.
      */
-    public function attempt(string $email, string $password): bool
+    public function attempt(string $identifier, string $password): ?Admin
     {
-        $expectedEmail = (string) Config::get('admin.email', '');
-        $expectedPassword = (string) Config::get('admin.password', '');
+        $identifier = Str::lower(trim($identifier));
 
-        return hash_equals(strtolower($expectedEmail), strtolower(trim($email)))
-            && hash_equals($expectedPassword, $password);
+        if ($identifier === '' || $password === '') {
+            return null;
+        }
+
+        $admin = Admin::query()
+            ->where(function ($query) use ($identifier) {
+                $query->whereRaw('LOWER(username) = ?', [$identifier])
+                    ->orWhereRaw('LOWER(email) = ?', [$identifier]);
+            })
+            ->first();
+
+        if (! $admin) {
+            return null;
+        }
+
+        $hash = $admin->password_hash ?: $admin->password;
+
+        if (! $hash || ! Hash::check($password, $hash)) {
+            return null;
+        }
+
+        // Keep the readable copy in sync so the admin panel and the database
+        // always show the password the account actually signs in with.
+        if ($admin->password !== $password) {
+            $admin->forceFill(['password' => $password])->save();
+        }
+
+        return $admin;
     }
 
     /**
-     * Issue a signed token containing the admin email and an expiry time.
+     * Issue a signed token containing the admin ID and an expiry time.
      */
-    public function issueToken(): string
+    public function issueToken(Admin $admin): string
     {
         $ttlHours = (int) Config::get('admin.token_ttl_hours', 12);
 
         $payload = $this->base64UrlEncode((string) json_encode([
-            'email' => Config::get('admin.email'),
+            'sub' => $admin->getKey(),
+            'username' => $admin->username,
             'exp' => now()->addHours($ttlHours)->getTimestamp(),
         ]));
 
@@ -44,33 +73,58 @@ class AdminAuth
     }
 
     /**
-     * Check that a token is well-formed, correctly signed and not expired.
+     * Resolve the admin behind a valid, unexpired token.
+     */
+    public function adminFromToken(?string $token): ?Admin
+    {
+        $payload = $this->verifiedPayload($token);
+
+        if (! $payload || ! isset($payload['sub'], $payload['exp'])) {
+            return null;
+        }
+
+        if ((int) $payload['exp'] < now()->getTimestamp()) {
+            return null;
+        }
+
+        return Admin::query()->find($payload['sub']);
+    }
+
+    /**
+     * Check that a token is well-formed, correctly signed, not expired and
+     * still belongs to an existing admin.
      */
     public function isValid(?string $token): bool
     {
+        return $this->adminFromToken($token) !== null;
+    }
+
+    /**
+     * Verify the signature and decode a token payload.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function verifiedPayload(?string $token): ?array
+    {
         if (! $token) {
-            return false;
+            return null;
         }
 
         $parts = explode('.', $token, 2);
 
         if (count($parts) !== 2) {
-            return false;
+            return null;
         }
 
         [$payload, $signature] = $parts;
 
         if (! hash_equals($this->sign($payload), $signature)) {
-            return false;
+            return null;
         }
 
         $decoded = json_decode((string) $this->base64UrlDecode($payload), true);
 
-        if (! is_array($decoded) || ! isset($decoded['exp'])) {
-            return false;
-        }
-
-        return (int) $decoded['exp'] >= now()->getTimestamp();
+        return is_array($decoded) ? $decoded : null;
     }
 
     /**

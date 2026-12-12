@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Gem, LogOut, ExternalLink, Loader2 } from 'lucide-react'
 import { api, clearToken, clearAdminUser, isAuthenticated } from '../lib/api'
 import { useSiteData } from '../context/SiteDataContext'
+import { logoSrc } from '../lib/cloudinary'
 import Login from './Login'
 import CollectionEditor from './CollectionEditor'
 import FeatureImagesEditor from './FeatureImagesEditor'
 import SiteSettingsEditor from './SiteSettingsEditor'
-import { StringListEditor } from './Field'
+import AdminAccounts from './AdminAccounts'
 import {
   SIDEBAR,
   PRODUCT_FIELDS,
@@ -20,10 +21,11 @@ const SECTION_META = {
   collections: { title: 'Collections', description: 'The "Shop by Category" category cards.' },
   gallery: { title: 'Gallery & Images', description: 'Hero imagery used on the homepage.' },
   settings: { title: 'Site Settings', description: 'Business details, navigation and filter categories.' },
+  admins: { title: 'Admin Accounts', description: 'Login IDs and passwords that can manage this website.' },
 }
 
 export default function AdminApp() {
-  const { refresh } = useSiteData()
+  const { refresh, site } = useSiteData()
   const navigate = useNavigate()
   const [authed, setAuthed] = useState(() => isAuthenticated())
   const [content, setContent] = useState(null)
@@ -45,6 +47,26 @@ export default function AdminApp() {
   useEffect(() => {
     if (authed) load()
   }, [authed, load])
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setAuthed(false)
+      setContent(null)
+      setActive('products')
+    }
+
+    window.addEventListener('shivam:admin-session-expired', handleSessionExpired)
+
+    return () => window.removeEventListener('shivam:admin-session-expired', handleSessionExpired)
+  }, [])
+
+  useEffect(() => {
+    if (!authed) return
+
+    // A stored token may have expired or been invalidated by a deploy. The
+    // request helper clears the session and triggers the login screen on 401.
+    api.me().catch(() => {})
+  }, [authed])
 
   const notify = (msg) => {
     setToast(msg)
@@ -79,7 +101,15 @@ export default function AdminApp() {
     setActive('products')
   }
 
-  if (!authed) return <Login onLogin={handleLogin} />
+  if (!authed) {
+    return (
+      <Login
+        onLogin={handleLogin}
+        logoUrl={site.logoUrl}
+        businessName={site.businessName}
+      />
+    )
+  }
 
   if (!content) {
     return (
@@ -112,9 +142,17 @@ export default function AdminApp() {
       {/* Sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-gold/25 bg-maroon-900 text-ivory/80 md:flex">
         <div className="flex items-center gap-3 border-b border-gold/20 px-5 py-5">
-          <span className="flex h-9 w-9 items-center justify-center border border-gold/60 text-gold">
-            <Gem className="h-4 w-4" strokeWidth={1.5} />
-          </span>
+          {site.logoUrl ? (
+            <img
+              src={logoSrc(site.logoUrl)}
+              alt={site.businessName}
+              className="h-10 w-10 shrink-0 object-contain"
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center border border-gold/60 text-gold">
+              <Gem className="h-4 w-4" strokeWidth={1.5} />
+            </span>
+          )}
           <span className="flex flex-col leading-none">
             <span className="font-serif text-base text-ivory">Shivam</span>
             <span className="mt-1 text-[0.55rem] uppercase tracking-widest2 text-gold">Admin</span>
@@ -162,7 +200,20 @@ export default function AdminApp() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="flex items-center justify-between border-b border-gold/25 bg-ivory px-4 py-3 md:hidden">
-          <span className="font-serif text-lg text-maroon-600">Admin</span>
+          <span className="flex items-center gap-2.5">
+            {site.logoUrl ? (
+              <img
+                src={logoSrc(site.logoUrl)}
+                alt={site.businessName}
+                className="h-8 w-8 object-contain"
+              />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center border border-gold/60 text-gold-dark">
+                <Gem className="h-4 w-4" strokeWidth={1.5} />
+              </span>
+            )}
+            <span className="font-serif text-lg text-maroon-600">Admin</span>
+          </span>
           <div className="flex items-center gap-1">
             <select
               value={active}
@@ -248,15 +299,10 @@ export default function AdminApp() {
                   onDelete={deleteItem('navItems')}
                   busy={busy}
                 />
-                <StringListEditor
-                  title="Filter Categories"
-                  description="One category per line. Keep 'All' as the first entry."
-                  items={content.filterCategories || []}
-                  onChange={updateSection('filterCategories')}
-                  busy={busy}
-                />
               </>
             )}
+
+            {active === 'admins' && <AdminAccounts />}
           </div>
         </main>
       </div>

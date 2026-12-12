@@ -18,9 +18,13 @@ class CheckAdminPassword
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $this->adminAuth->isValid($request->header('X-Admin-Token'))) {
+        $admin = $this->adminAuth->adminFromToken($request->header('X-Admin-Token'));
+
+        if (! $admin) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
+
+        $request->attributes->set('admin', $admin);
 
         return $next($request);
     }

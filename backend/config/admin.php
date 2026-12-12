@@ -4,12 +4,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Admin Panel Credentials
+    | Admin Panel Bootstrap Credentials
     |--------------------------------------------------------------------------
     |
-    | The storefront admin panel (/admin) signs in with these credentials. The
-    | backend verifies them and issues a signed token which the panel sends as
-    | the `X-Admin-Token` header on every content write request.
+    | These values are only used to create the first admin account in the
+    | `admins` table. After that, admins sign in with the IDs stored in the
+    | database and can be managed from the "Admin Accounts" tab or with
+    | `php artisan admin:create` and `php artisan admin:password`.
     |
     | Set ADMIN_EMAIL and ADMIN_PASSWORD in the server's .env file.
     |

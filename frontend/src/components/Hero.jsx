@@ -5,7 +5,10 @@ import { useSiteData } from '../context/SiteDataContext'
  * Uses a dedicated mobile image on small screens when one is provided.
  */
 export default function Hero() {
-  const { featureImages } = useSiteData()
+  const { featureImages, site } = useSiteData()
+  const heroAlt = featureImages.heroAlt || site.businessName
+  const heroMobileAlt = featureImages.heroMobileAlt || heroAlt
+
   return (
     <section
       id="home"
@@ -15,7 +18,7 @@ export default function Hero() {
       <div className="relative h-[60vh] min-h-[400px] md:h-[88vh]">
         <img
           src={featureImages.heroMobile || featureImages.hero}
-          alt={featureImages.heroMobileAlt || featureImages.heroAlt}
+          alt={heroMobileAlt}
           loading="eager"
           fetchpriority="high"
           decoding="async"
@@ -23,7 +26,7 @@ export default function Hero() {
         />
         <img
           src={featureImages.hero}
-          alt={featureImages.heroAlt}
+          alt={heroAlt}
           loading="eager"
           fetchpriority="high"
           decoding="async"

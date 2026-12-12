@@ -17,12 +17,6 @@ const SCALAR_FIELDS = [
   { name: 'mapsDirectionsUrl', label: 'Maps directions URL', type: 'text' },
 ]
 
-const HERO_FIELDS = [
-  { name: 'heroTitle', label: 'Hero heading', type: 'text' },
-  { name: 'heroAccent', label: 'Hero accent word (italic gold)', type: 'text' },
-  { name: 'heroSubtitle', label: 'Hero subtitle', type: 'textarea' },
-]
-
 /**
  * Editor for the site config object (business details, contact, hours, address).
  */
@@ -61,16 +55,6 @@ export default function SiteSettingsEditor({ value = {}, onChange, busy }) {
         ))}
       </div>
 
-      {/* Hero banner text */}
-      <div className="mt-8">
-        <p className={labelCls}>Hero banner text</p>
-        <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {HERO_FIELDS.map((f) => (
-            <Field key={f.name} field={f} value={draft[f.name]} onChange={set} />
-          ))}
-        </div>
-      </div>
-
       {/* Address lines */}
       <div className="mt-8">
         <p className={labelCls}>Address lines</p>
@@ -87,7 +71,7 @@ export default function SiteSettingsEditor({ value = {}, onChange, busy }) {
               type="button"
               onClick={() => removeAddressLine(i)}
               aria-label="Remove address line"
-              className="flex h-9 w-9 shrink-0 items-center justify-center border border-maroon-600/20 text-maroon-600/60 transition-colors hover:bg-maroon-600 hover:text-ivory"
+              className="flex h-9 w-9 shrink-0 items-center justify-center border border-red-400/40 text-red-400 transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
             >
               <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             </button>
@@ -126,7 +110,7 @@ export default function SiteSettingsEditor({ value = {}, onChange, busy }) {
               type="button"
               onClick={() => removeHour(i)}
               aria-label="Remove hours row"
-              className="flex h-9 w-9 shrink-0 items-center justify-center border border-maroon-600/20 text-maroon-600/60 transition-colors hover:bg-maroon-600 hover:text-ivory"
+              className="flex h-9 w-9 shrink-0 items-center justify-center border border-red-400/40 text-red-400 transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
             >
               <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             </button>

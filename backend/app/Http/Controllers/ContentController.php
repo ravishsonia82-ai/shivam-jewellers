@@ -2,24 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Content;
 use App\Services\AdminAuth;
+use App\Services\ContentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class ContentController extends Controller
 {
+    public function __construct(private ContentService $content) {}
+
     /**
      * Return the full content object keyed by section name.
      */
     public function index(): JsonResponse
     {
-        $content = Content::all()->mapWithKeys(
-            fn (Content $item) => [$item->section => $item->data]
-        );
-
-        return response()->json($content);
+        return response()->json($this->content->all());
     }
 
     /**
@@ -27,141 +24,87 @@ class ContentController extends Controller
      */
     public function login(Request $request, AdminAuth $adminAuth): JsonResponse
     {
-        $email = (string) $request->input('email');
+        $identifier = (string) ($request->input('email') ?: $request->input('username'));
         $password = (string) $request->input('password');
 
-        if (! $adminAuth->attempt($email, $password)) {
-            return response()->json(['error' => 'Incorrect email or password'], 401);
+        $admin = $adminAuth->attempt($identifier, $password);
+
+        if (! $admin) {
+            return response()->json(['error' => 'Incorrect ID or password'], 401);
         }
 
         return response()->json([
-            'token' => $adminAuth->issueToken(),
-            'user' => ['email' => strtolower(trim($email))],
+            'token' => $adminAuth->issueToken($admin),
+            'user' => [
+                'id' => $admin->id,
+                'name' => $admin->name,
+                'username' => $admin->username,
+                'email' => $admin->email,
+            ],
         ]);
     }
 
     /**
-     * Replace an entire section (object or array).
+     * Replace an entire section (site settings, feature images or filters).
      */
     public function updateSection(Request $request, string $section): JsonResponse
     {
-        if (! $this->sectionExists($section)) {
+        if (! $this->content->isSection($section)) {
             return response()->json(['error' => 'Section not found'], 404);
         }
 
-        $data = $request->all();
-        Content::updateOrCreate(['section' => $section], ['data' => $data]);
+        if (! $this->content->isUpdateableSection($section)) {
+            return response()->json(['error' => 'Section cannot be replaced'], 400);
+        }
 
-        return response()->json($data);
+        return response()->json($this->content->updateSection($section, $request->all()));
     }
 
     /**
-     * Append an item to an array section.
+     * Append an item to a list section.
      */
     public function addItem(Request $request, string $section): JsonResponse
     {
-        $content = $this->arraySection($section);
-
-        if (! $content) {
+        if (! $this->content->isItemSection($section)) {
             return response()->json(['error' => 'Not an array section'], 400);
         }
 
-        $items = $content->data;
-        $item = $request->all();
-
-        if (empty($item['id'])) {
-            $item['id'] = 'item-'.Str::random(10);
-        }
-
-        $items[] = $item;
-        $content->update(['data' => array_values($items)]);
-
-        return response()->json($item, 201);
+        return response()->json($this->content->addItem($section, $request->all()), 201);
     }
 
     /**
-     * Update a single item inside an array section.
+     * Update a single item inside a list section.
      */
     public function updateItem(Request $request, string $section, string $id): JsonResponse
     {
-        $content = $this->arraySection($section);
-
-        if (! $content) {
+        if (! $this->content->isItemSection($section)) {
             return response()->json(['error' => 'Not an array section'], 400);
         }
 
-        $items = $content->data;
-        $index = $this->findIndex($items, $id);
+        $item = $this->content->updateItem($section, $id, $request->all());
 
-        if ($index === null) {
+        if ($item === null) {
             return response()->json(['error' => 'Item not found'], 404);
         }
 
-        $items[$index] = array_merge(
-            $items[$index],
-            $request->all(),
-            ['id' => $items[$index]['id'] ?? $id]
-        );
-        $content->update(['data' => array_values($items)]);
-
-        return response()->json($items[$index]);
+        return response()->json($item);
     }
 
     /**
-     * Remove a single item from an array section.
+     * Remove a single item from a list section.
      */
     public function deleteItem(Request $request, string $section, string $id): JsonResponse
     {
-        $content = $this->arraySection($section);
-
-        if (! $content) {
+        if (! $this->content->isItemSection($section)) {
             return response()->json(['error' => 'Not an array section'], 400);
         }
 
-        $items = $content->data;
-        $index = $this->findIndex($items, $id);
+        $item = $this->content->deleteItem($section, $id);
 
-        if ($index === null) {
+        if ($item === null) {
             return response()->json(['error' => 'Item not found'], 404);
         }
 
-        $removed = $items[$index];
-        unset($items[$index]);
-        $content->update(['data' => array_values($items)]);
-
-        return response()->json($removed);
-    }
-
-    /**
-     * Fetch an array section, or null when it is missing/not an array.
-     */
-    private function arraySection(string $section): ?Content
-    {
-        $content = Content::where('section', $section)->first();
-
-        if (! $content || ! is_array($content->data)) {
-            return null;
-        }
-
-        return $content;
-    }
-
-    private function sectionExists(string $section): bool
-    {
-        return Content::where('section', $section)->exists();
-    }
-
-    /**
-     * @param  array<int, mixed>  $items
-     */
-    private function findIndex(array $items, string $id): ?int
-    {
-        foreach ($items as $index => $item) {
-            if (is_array($item) && (string) ($item['id'] ?? '') === (string) $id) {
-                return $index;
-            }
-        }
-
-        return null;
+        return response()->json($item);
     }
 }

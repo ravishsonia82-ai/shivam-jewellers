@@ -512,14 +512,14 @@ jobs:
               done
             fi
 
-            # Seed the storefront content only when the contents table is empty,
-            # so live edits made in /admin are never overwritten.
-            CONTENT_COUNT=$($PHP_BIN artisan tinker --execute='echo \App\Models\Content::count();' 2>/dev/null | tail -n 1 | tr -cd '0-9')
+            # Seed the storefront content only when the site settings table is
+            # empty, so live edits made in /admin are never overwritten.
+            CONTENT_COUNT=$($PHP_BIN artisan tinker --execute='echo \App\Models\SiteSetting::count();' 2>/dev/null | tail -n 1 | tr -cd '0-9')
             if [ -z "$CONTENT_COUNT" ] || [ "$CONTENT_COUNT" = "0" ]; then
               echo "==> No storefront content found; seeding database/seed-data/content.json"
               $PHP_BIN artisan db:seed --force
             else
-              echo "==> Storefront content present ($CONTENT_COUNT sections); skipping seeders"
+              echo "==> Storefront content present; skipping seeders"
             fi
 
             MIGRATE_STATUS=$($PHP_BIN artisan migrate:status || true)

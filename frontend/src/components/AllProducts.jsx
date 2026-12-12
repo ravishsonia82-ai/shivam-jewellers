@@ -14,7 +14,9 @@ export default function AllProducts() {
   const { setActiveProduct } = useUI()
   const [showAll, setShowAll] = useState(false)
 
-  const displayed = showAll ? products : products.slice(0, 8)
+  // Products are shown here unless explicitly excluded from All Products.
+  const visible = products.filter((p) => p.allProducts !== false)
+  const displayed = showAll ? visible : visible.slice(0, 8)
 
   return (
     <section
@@ -58,7 +60,7 @@ export default function AllProducts() {
           ))}
         </div>
 
-        {!showAll && products.length > 8 && (
+        {!showAll && visible.length > 8 && (
           <div className="mt-10 flex justify-center">
             <button
               type="button"

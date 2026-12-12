@@ -38,12 +38,6 @@ export const site = {
 
   /* ── Logo [OPTIONAL – image URL; falls back to the monogram + name] ──── */
   logoUrl: '',
-
-  /* ── Hero banner text ────────────────────────────────────────────────── */
-  heroTitle: 'Elegance That Lasts',
-  heroAccent: 'Forever', // rendered in italic gold after the heading
-  heroSubtitle:
-    'Celebrate your beautiful moments with timeless jewellery, exquisite craftsmanship and designs that become a part of your story.',
 }
 
 /** Build a WhatsApp chat link with a pre-filled message. */

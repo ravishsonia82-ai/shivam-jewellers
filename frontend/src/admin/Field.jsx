@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { UploadCloud, X } from 'lucide-react'
+import { Eye, EyeOff, UploadCloud, X } from 'lucide-react'
 import { uploadImage } from '../lib/cloudinary'
 
 /** Shared input styling for the admin panel. */
@@ -22,6 +22,7 @@ export function Field({ field, value, onChange }) {
   const val = value ?? ''
   const fileRef = useRef(null)
   const [uploading, setUploading] = useState(false)
+  const [showSecret, setShowSecret] = useState(false)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -107,6 +108,32 @@ export function Field({ field, value, onChange }) {
         />
       </div>
     )
+  } else if (type === 'password') {
+    control = (
+      <div className="relative">
+        <input
+          id={id}
+          type={showSecret ? 'text' : 'password'}
+          value={val}
+          placeholder={placeholder}
+          onChange={(e) => onChange(name, e.target.value)}
+          className={`${inputCls} pr-11`}
+        />
+        <button
+          type="button"
+          onClick={() => setShowSecret((visible) => !visible)}
+          aria-label={showSecret ? 'Hide password' : 'Show password'}
+          title={showSecret ? 'Hide password' : 'Show password'}
+          className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-charcoal/45 transition-colors hover:text-maroon-600"
+        >
+          {showSecret ? (
+            <EyeOff className="h-4 w-4" strokeWidth={1.7} />
+          ) : (
+            <Eye className="h-4 w-4" strokeWidth={1.7} />
+          )}
+        </button>
+      </div>
+    )
   } else {
     control = (
       <input
@@ -151,7 +178,10 @@ export function EditorModal({ title, fields, initial, onCancel, onSave, saving }
   useEffect(() => {
     const v = {}
     fields.forEach((f) => {
-      v[f.name] = initial?.[f.name] ?? (f.type === 'select' ? f.options?.[0] ?? '' : '')
+      let fallback = ''
+      if (f.type === 'select') fallback = f.options?.[0] ?? ''
+      else if (f.type === 'boolean') fallback = Boolean(f.default)
+      v[f.name] = initial?.[f.name] ?? fallback
     })
     setValues(v)
   }, [initial, fields])

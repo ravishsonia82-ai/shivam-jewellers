@@ -30,7 +30,15 @@ export const getAdminUser = () => {
 }
 
 export const setAdminUser = (user) =>
-  localStorage.setItem(USER_KEY, JSON.stringify({ email: user.email }))
+  localStorage.setItem(
+    USER_KEY,
+    JSON.stringify({
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      email: user.email,
+    }),
+  )
 
 export const clearAdminUser = () => localStorage.removeItem(USER_KEY)
 
@@ -39,6 +47,9 @@ export const isAuthenticated = () => Boolean(getToken())
 function clearSession() {
   clearToken()
   clearAdminUser()
+  // Let the panel switch back to the login screen instead of staying in a
+  // half-authenticated state after a token expires or is invalidated.
+  window.dispatchEvent(new Event('shivam:admin-session-expired'))
 }
 
 async function request(path, options = {}) {
@@ -68,8 +79,14 @@ async function request(path, options = {}) {
 export const api = {
   getContent: () => request('/content'),
 
-  login: async (email, password) => {
-    const data = await request('/auth/login', { method: 'POST', body: { email, password } })
+  listAdmins: () => request('/admins'),
+  me: () => request('/auth/me'),
+  createAdmin: (data) => request('/admins', { method: 'POST', body: data }),
+  updateAdmin: (id, data) => request(`/admins/${id}`, { method: 'PUT', body: data }),
+  deleteAdmin: (id) => request(`/admins/${id}`, { method: 'DELETE' }),
+
+  login: async (identifier, password) => {
+    const data = await request('/auth/login', { method: 'POST', body: { email: identifier, password } })
     setToken(data.token)
     setAdminUser(data.user)
     return data

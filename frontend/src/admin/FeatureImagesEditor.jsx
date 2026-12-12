@@ -7,7 +7,7 @@ const GROUPS = [
 ]
 
 /**
- * Editor for the featureImages object (hero imagery + alt text).
+ * Editor for the featureImages object (hero imagery).
  */
 export default function FeatureImagesEditor({ value = {}, onChange, busy }) {
   const [draft, setDraft] = useState(value)
@@ -27,18 +27,11 @@ export default function FeatureImagesEditor({ value = {}, onChange, busy }) {
         {GROUPS.map((g) => (
           <div key={g.key} className="rounded-lg border border-[#E3D9C6] p-4">
             <p className={labelCls}>{g.label}</p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                field={{ name: g.key, label: 'Image URL', type: 'image' }}
-                value={draft[g.key]}
-                onChange={set}
-              />
-              <Field
-                field={{ name: `${g.key}Alt`, label: 'Alt text', type: 'text' }}
-                value={draft[`${g.key}Alt`]}
-                onChange={set}
-              />
-            </div>
+            <Field
+              field={{ name: g.key, label: 'Image URL', type: 'image' }}
+              value={draft[g.key]}
+              onChange={set}
+            />
           </div>
         ))}
       </div>

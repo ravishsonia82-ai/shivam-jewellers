@@ -91,7 +91,7 @@ export default function CollectionEditor({
                   if (window.confirm(`Delete "${itemTitle(item)}"?`)) onDelete(item.id)
                 }}
                 aria-label={`Delete ${itemTitle(item)}`}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border border-maroon-600/20 text-maroon-600/60 transition-colors hover:border-maroon-600 hover:bg-maroon-600 hover:text-ivory"
+                className="flex h-9 w-9 shrink-0 items-center justify-center border border-red-400/40 text-red-400 transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.7} />
               </button>
