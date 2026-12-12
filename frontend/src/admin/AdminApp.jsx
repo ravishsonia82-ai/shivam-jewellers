@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Gem, LogOut, ExternalLink, Loader2, Menu, X } from 'lucide-react'
+import { ArrowLeft, Gem, LogOut, ExternalLink, Loader2, Menu, X } from 'lucide-react'
 import { api, clearToken, clearAdminUser, isAuthenticated } from '../lib/api'
 import { useSiteData } from '../context/SiteDataContext'
 import { logoSrc } from '../lib/cloudinary'
@@ -254,6 +254,14 @@ export default function AdminApp() {
           <div className="mb-6">
             <h2 className="font-serif text-2xl text-charcoal md:text-3xl">{SECTION_META[active].title}</h2>
             <p className="mt-1.5 text-sm text-charcoal/60">{SECTION_META[active].description}</p>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest2 text-gold-dark transition-colors hover:text-maroon-600"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
+              Back to site
+            </button>
           </div>
 
           {error && (
